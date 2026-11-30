@@ -8,7 +8,7 @@ export class BuybackPoolBalanceLog {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ nullable: true })
+  @Column({ type: 'integer', nullable: true })
   sourceAccountId!: number | null;
 
   @Column({ type: 'varchar', length: 32 })
