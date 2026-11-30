@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   CurrentAccount,
   type JwtAccount,
@@ -8,6 +8,7 @@ import { BuybackAmountDto } from './dto/buyback-amount.dto';
 import { BuybackDepositDto } from './dto/buyback-deposit.dto';
 import { BuybackNonceDto } from './dto/buyback-nonce.dto';
 import { BuybackTradeDto } from './dto/buyback-trade.dto';
+import { BuybackMakerTradesQueryDto } from './dto/buyback-maker-trades-query.dto';
 
 @Controller('buyback')
 export class BuybackController {
@@ -16,6 +17,11 @@ export class BuybackController {
   @Get('overview')
   overview(@CurrentAccount() account: JwtAccount) {
     return this.service.getOverview(account.sub);
+  }
+
+  @Get('maker-trades')
+  makerTrades(@Query() query: BuybackMakerTradesQueryDto) {
+    return this.service.getPublicMakerTrades(query.page, query.pageSize);
   }
 
   @Post('deposit-signature')

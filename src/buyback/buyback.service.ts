@@ -221,6 +221,54 @@ export class BuybackService {
     return { list, total: Number(totalResult[0]?.total ?? 0), page, pageSize };
   }
 
+  async getPublicMakerTrades(page: number, pageSize: number) {
+    const [list, totalResult] = await Promise.all([
+      this.dataSource.query<
+        Array<{
+          address: string;
+          spaceAmount: string;
+          price: string;
+          usdtAmount: string;
+          subsidyAmount: string;
+          receivedSpaceAmount: string;
+          createdAt: number;
+        }>
+      >(
+        `
+        SELECT
+          lower(account.address) AS address,
+          trade.space_amount::text AS "spaceAmount",
+          trade.price::text AS price,
+          trade.usdt_amount::text AS "usdtAmount",
+          trade.subsidy_amount::text AS "subsidyAmount",
+          (trade.space_amount + trade.subsidy_amount)::text AS "receivedSpaceAmount",
+          trade.created_at AS "createdAt"
+        FROM buyback_trade trade
+        JOIN account ON account.id = trade.account_id
+        WHERE trade.type = $1
+        ORDER BY trade.created_at DESC, trade.id DESC
+        LIMIT $2 OFFSET $3
+        `,
+        [BuybackTradeType.MakerBuy, pageSize, (page - 1) * pageSize],
+      ),
+      this.dataSource.query<Array<{ total: string }>>(
+        `
+        SELECT COUNT(*)::text AS total
+        FROM buyback_trade
+        WHERE type = $1
+        `,
+        [BuybackTradeType.MakerBuy],
+      ),
+    ]);
+
+    return {
+      list,
+      total: Number(totalResult[0]?.total ?? 0),
+      page,
+      pageSize,
+    };
+  }
+
   async getAdminSignatures(page: number, pageSize: number) {
     const [list, total] = await this.dataSource
       .getRepository(BuybackSignature)

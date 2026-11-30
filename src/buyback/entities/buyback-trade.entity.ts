@@ -3,6 +3,9 @@ import { BuybackTradeType } from '../buyback.enums';
 
 @Entity()
 @Index(['accountId', 'createdAt'])
+@Index('idx_buyback_trade_maker_created', ['createdAt', 'id'], {
+  where: `"type" = 'maker_buy'`,
+})
 export class BuybackTrade {
   @PrimaryGeneratedColumn()
   id!: number;

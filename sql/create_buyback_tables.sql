@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS buyback_trade (
 );
 
 CREATE INDEX IF NOT EXISTS idx_buyback_trade_account_created ON buyback_trade(account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_buyback_trade_maker_created
+  ON buyback_trade(created_at DESC, id DESC)
+  WHERE type = 'maker_buy';
 
 CREATE TABLE IF NOT EXISTS buyback_balance_log (
   id SERIAL PRIMARY KEY,
