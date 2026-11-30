@@ -16,6 +16,11 @@ import {
   Repository,
 } from 'typeorm';
 import { Account } from 'src/account/entities/account.entity';
+import {
+  AccountBalanceLog,
+  AccountBalanceLogToken,
+  AccountBalanceLogType,
+} from 'src/account/entities/account-balance-log.entity';
 import { ConfigService } from 'src/config/config.service';
 import { Web3Service } from 'src/web3/web3.service';
 import { bsc } from 'src/web3/bsc';
@@ -27,11 +32,13 @@ import {
   BuybackToken,
   BuybackTradeType,
   BuybackPoolTransferType,
+  BuybackPoolBalanceLogType,
 } from './buyback.enums';
 import { BuybackBalanceLog } from './entities/buyback-balance-log.entity';
 import { BuybackPoolState } from './entities/buyback-pool-state.entity';
 import { BuybackSignature } from './entities/buyback-signature.entity';
 import { BuybackTrade } from './entities/buyback-trade.entity';
+import { BuybackPoolBalanceLog } from './entities/buyback-pool-balance-log.entity';
 import { keccak256, stringToBytes } from 'viem';
 import { calculateSellQuotaRateBp } from './buyback-sell-quota.util';
 import {
@@ -373,6 +380,75 @@ export class BuybackService {
         pendingBurnSpace: pool.pendingBurnSpace,
         totalBurnedSpace: pool.totalBurnedSpace,
         pendingFeeUsdt: pool.pendingFeeUsdt,
+        targetBalance: account[accountField],
+      };
+    });
+  }
+
+  async transferAvailablePoolBalanceToAccount(
+    toAddress: string,
+    token: BuybackToken,
+    amount: string,
+  ) {
+    const value = this.positiveAmount(amount);
+    return this.dataSource.transaction(async (manager) => {
+      const pool = await this.lockPool(manager);
+      const account = await manager.getRepository(Account).findOne({
+        where: {
+          address: Raw((alias) => `lower(${alias}) = :toAddress`, {
+            toAddress: toAddress.toLowerCase(),
+          }),
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+
+      const isUsdt = token === BuybackToken.Usdt;
+      const poolField = isUsdt
+        ? ('availableUsdt' as const)
+        : ('availableSpace' as const);
+      const accountField = isUsdt
+        ? ('usdtBalance' as const)
+        : ('balance' as const);
+      const poolBalanceBefore = pool[poolField];
+      const accountBalanceBefore = account[accountField];
+      if (BigInt(poolBalanceBefore) < value)
+        throw new ConflictException('INSUFFICIENT_BUYBACK_POOL_BALANCE');
+
+      pool[poolField] = (BigInt(poolBalanceBefore) - value).toString();
+      account[accountField] = (BigInt(accountBalanceBefore) + value).toString();
+      const currentTimestamp = Math.floor(Date.now() / 1000);
+      pool.updatedAt = currentTimestamp;
+      await manager.save([pool, account]);
+
+      await manager.getRepository(AccountBalanceLog).save({
+        accountId: account.id,
+        type: AccountBalanceLogType.AdminTransferIn,
+        token: isUsdt
+          ? AccountBalanceLogToken.Usdt
+          : AccountBalanceLogToken.Space,
+        amount: value.toString(),
+        balanceBefore: accountBalanceBefore,
+        balanceAfter: account[accountField],
+        createdAt: currentTimestamp,
+      });
+      await manager.getRepository(BuybackPoolBalanceLog).save({
+        sourceAccountId: null,
+        targetAccountId: account.id,
+        type: BuybackPoolBalanceLogType.AdminTransferOut,
+        token,
+        amount: (-value).toString(),
+        balanceBefore: poolBalanceBefore,
+        balanceAfter: pool[poolField],
+        createdAt: currentTimestamp,
+      });
+
+      return {
+        toAddress: account.address,
+        token,
+        amount: value.toString(),
+        availableSpace: pool.availableSpace,
+        availableUsdt: pool.availableUsdt,
         targetBalance: account[accountField],
       };
     });

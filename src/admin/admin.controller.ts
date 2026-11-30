@@ -44,6 +44,7 @@ import { AdminUpdateMarketMakerWhitelistDto } from './dto/admin-update-market-ma
 import { BuybackService } from 'src/buyback/buyback.service';
 import { BuybackAmountDto } from 'src/buyback/dto/buyback-amount.dto';
 import { AdminBuybackPoolTransferDto } from 'src/buyback/dto/admin-buyback-pool-transfer.dto';
+import { AdminBuybackPoolToAccountDto } from 'src/buyback/dto/admin-buyback-pool-to-account.dto';
 
 @Admin()
 @Controller('admin')
@@ -90,6 +91,16 @@ export class AdminController {
     return this.buybackService.transferPoolAsset(
       dto.type,
       dto.toAddress,
+      dto.amount,
+    );
+  }
+
+  @Post('buyback/pool-to-account')
+  @AdminAction('从回购池划转到用户账户')
+  transferBuybackPoolToAccount(@Body() dto: AdminBuybackPoolToAccountDto) {
+    return this.buybackService.transferAvailablePoolBalanceToAccount(
+      dto.toAddress,
+      dto.token,
       dto.amount,
     );
   }

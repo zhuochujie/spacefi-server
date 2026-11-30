@@ -36,4 +36,5 @@ export enum BuybackPoolTransferType {
 
 export enum BuybackPoolBalanceLogType {
   AdminTransferIn = 'admin_transfer_in',
+  AdminTransferOut = 'admin_transfer_out',
 }

@@ -4,12 +4,16 @@ import { BuybackPoolBalanceLogType, BuybackToken } from '../buyback.enums';
 @Entity()
 @Index(['createdAt'])
 @Index(['sourceAccountId', 'createdAt'])
+@Index(['targetAccountId', 'createdAt'])
 export class BuybackPoolBalanceLog {
   @PrimaryGeneratedColumn()
   id!: number;
 
   @Column({ type: 'integer', nullable: true })
   sourceAccountId!: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  targetAccountId!: number | null;
 
   @Column({ type: 'varchar', length: 32 })
   type!: BuybackPoolBalanceLogType;
