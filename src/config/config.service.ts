@@ -70,6 +70,8 @@ export class ConfigService {
     'BUYBACK_MAKER_FEE_SUBSIDY_ENABLED';
   static readonly BUYBACK_MAKER_FEE_SUBSIDY_BP_KEY =
     'BUYBACK_MAKER_FEE_SUBSIDY_BP';
+  static readonly BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY =
+    'BUYBACK_PUBLIC_MAKER_TRADES_START_AT';
 
   constructor(
     @InjectRepository(Config)
@@ -360,6 +362,16 @@ export class ConfigService {
     return result;
   }
 
+  async getBuybackPublicMakerTradesStartAt() {
+    const config = await this.configRepository.findOne({
+      where: { key: ConfigService.BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY },
+    });
+    return this.parseNonNegativeInteger(
+      ConfigService.BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY,
+      config?.value,
+    );
+  }
+
   async getDividendRules(
     category: DividendRuleCategory,
     token: AccountBalanceLogToken,
@@ -383,6 +395,11 @@ export class ConfigService {
   private getDefaultConfigs(): Array<
     Pick<Config, 'key' | 'value' | 'desc' | 'isAdminEditable'>
   > {
+    const timezoneOffsetSeconds = 8 * 60 * 60;
+    const now = Math.floor(Date.now() / 1000);
+    const shanghaiTodayStart =
+      Math.floor((now + timezoneOffsetSeconds) / 86400) * 86400 -
+      timezoneOffsetSeconds;
     return [
       {
         key: ConfigService.VIP_FEE_BP_KEY,
@@ -616,6 +633,12 @@ export class ConfigService {
         key: ConfigService.BUYBACK_MAKER_FEE_SUBSIDY_BP_KEY,
         value: '1000',
         desc: '做市商购买额外SPACE补贴比例，单位BP，1000表示10%',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY,
+        value: shanghaiTodayStart.toString(),
+        desc: '用户端公开做市商买入记录的起始时间，秒级时间戳；默认部署当天北京时间00:00',
         isAdminEditable: true,
       },
     ];

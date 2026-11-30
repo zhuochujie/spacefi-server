@@ -2060,6 +2060,13 @@ export class AdminService {
       }
     }
 
+    if (key === ConfigService.BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY) {
+      const numberValue = Number(value);
+      if (!Number.isSafeInteger(numberValue) || numberValue < 0) {
+        throw new BadRequestException('INVALID_CONFIG_FORMAT');
+      }
+    }
+
     if (
       (key === ConfigService.FREE_MINER_CAN_INVITE_KEY ||
         key === ConfigService.BUYBACK_ENABLED_KEY ||

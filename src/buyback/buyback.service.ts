@@ -222,6 +222,8 @@ export class BuybackService {
   }
 
   async getPublicMakerTrades(page: number, pageSize: number) {
+    const startAt =
+      await this.configService.getBuybackPublicMakerTradesStartAt();
     const [list, totalResult] = await Promise.all([
       this.dataSource.query<
         Array<{
@@ -246,18 +248,20 @@ export class BuybackService {
         FROM buyback_trade trade
         JOIN account ON account.id = trade.account_id
         WHERE trade.type = $1
+          AND trade.created_at >= $2
         ORDER BY trade.created_at DESC, trade.id DESC
-        LIMIT $2 OFFSET $3
+        LIMIT $3 OFFSET $4
         `,
-        [BuybackTradeType.MakerBuy, pageSize, (page - 1) * pageSize],
+        [BuybackTradeType.MakerBuy, startAt, pageSize, (page - 1) * pageSize],
       ),
       this.dataSource.query<Array<{ total: string }>>(
         `
         SELECT COUNT(*)::text AS total
         FROM buyback_trade
         WHERE type = $1
+          AND created_at >= $2
         `,
-        [BuybackTradeType.MakerBuy],
+        [BuybackTradeType.MakerBuy, startAt],
       ),
     ]);
 
@@ -266,6 +270,7 @@ export class BuybackService {
       total: Number(totalResult[0]?.total ?? 0),
       page,
       pageSize,
+      startAt,
     };
   }
 
