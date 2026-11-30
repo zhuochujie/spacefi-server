@@ -33,3 +33,7 @@ export enum BuybackPoolTransferType {
   BurnSpace = 'burn_space',
   FeeUsdt = 'fee_usdt',
 }
+
+export enum BuybackPoolBalanceLogType {
+  AdminTransferIn = 'admin_transfer_in',
+}

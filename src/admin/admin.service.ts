@@ -44,10 +44,19 @@ import { AdminUpdateMinerDto } from './dto/admin-update-miner.dto';
 import { AdminAccelerateMinerDto } from './dto/admin-accelerate-miner.dto';
 import { AdminAddSystemRewardDto } from './dto/admin-add-system-reward.dto';
 import { AdminBatchAccelerateMinersDto } from './dto/admin-batch-accelerate-miners.dto';
-import { AdminTransferUserBalanceDto } from './dto/admin-transfer-user-balance.dto';
+import {
+  AdminTransferDestination,
+  AdminTransferUserBalanceDto,
+} from './dto/admin-transfer-user-balance.dto';
 import { AdminTeamMembersQueryDto } from './dto/admin-team-members-query.dto';
 import { AdminDeleteUserDto } from './dto/admin-delete-user.dto';
 import { AdminTeamMinerPurchaseStatsQueryDto } from './dto/admin-team-miner-purchase-stats-query.dto';
+import { BuybackPoolState } from 'src/buyback/entities/buyback-pool-state.entity';
+import { BuybackPoolBalanceLog } from 'src/buyback/entities/buyback-pool-balance-log.entity';
+import {
+  BuybackPoolBalanceLogType,
+  BuybackToken,
+} from 'src/buyback/buyback.enums';
 
 @Injectable()
 export class AdminService {
@@ -943,6 +952,15 @@ export class AdminService {
     dto: AdminTransferUserBalanceDto,
   ) {
     return await this.dataSource.transaction(async (manager) => {
+      if (dto.destination === AdminTransferDestination.BuybackPool) {
+        return this.transferUserBalanceToBuybackPool(
+          manager,
+          accountId,
+          dto.token,
+          dto.amount,
+        );
+      }
+
       type TransferAccountRow = {
         id: number;
         address: string;
@@ -952,7 +970,7 @@ export class AdminService {
 
       const balanceLogRepository = manager.getRepository(AccountBalanceLog);
       const transferAmount = BigInt(dto.amount);
-      const targetAddress = dto.toAddress;
+      const targetAddress = dto.toAddress!;
 
       const accounts = await manager.query<TransferAccountRow[]>(
         `
@@ -1045,6 +1063,7 @@ export class AdminService {
       ]);
 
       return {
+        destination: AdminTransferDestination.Account,
         from: {
           id: fromAccount.id,
           address: fromAccount.address,
@@ -1071,6 +1090,82 @@ export class AdminService {
         },
       };
     });
+  }
+
+  private async transferUserBalanceToBuybackPool(
+    manager: EntityManager,
+    accountId: number,
+    token: AccountBalanceLogToken,
+    amount: string,
+  ) {
+    const transferAmount = BigInt(amount);
+    if (transferAmount <= 0n) {
+      throw new BadRequestException('INVALID_TRANSFER_AMOUNT');
+    }
+
+    const pool = await manager.getRepository(BuybackPoolState).findOne({
+      where: { id: 1 },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!pool) throw new NotFoundException('BUYBACK_POOL_NOT_FOUND');
+
+    const account = await manager.getRepository(Account).findOne({
+      where: { id: accountId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+
+    const isUsdt = token === AccountBalanceLogToken.Usdt;
+    const accountField = isUsdt
+      ? ('usdtBalance' as const)
+      : ('balance' as const);
+    const poolField = isUsdt
+      ? ('availableUsdt' as const)
+      : ('availableSpace' as const);
+    const balanceBefore = account[accountField];
+    const poolBalanceBefore = pool[poolField];
+    if (BigInt(balanceBefore) < transferAmount) {
+      throw new ConflictException('INSUFFICIENT_BALANCE');
+    }
+
+    account[accountField] = (BigInt(balanceBefore) - transferAmount).toString();
+    pool[poolField] = (BigInt(poolBalanceBefore) + transferAmount).toString();
+    const currentTimestamp = Math.floor(Date.now() / 1000);
+    pool.updatedAt = currentTimestamp;
+    await manager.save([account, pool]);
+
+    await manager.getRepository(AccountBalanceLog).save({
+      accountId: account.id,
+      type: AccountBalanceLogType.AdminTransferOut,
+      token,
+      amount: (-transferAmount).toString(),
+      balanceBefore,
+      balanceAfter: account[accountField],
+      createdAt: currentTimestamp,
+    });
+    await manager.getRepository(BuybackPoolBalanceLog).save({
+      sourceAccountId: account.id,
+      type: BuybackPoolBalanceLogType.AdminTransferIn,
+      token: isUsdt ? BuybackToken.Usdt : BuybackToken.Space,
+      amount: transferAmount.toString(),
+      balanceBefore: poolBalanceBefore,
+      balanceAfter: pool[poolField],
+      createdAt: currentTimestamp,
+    });
+
+    return {
+      destination: AdminTransferDestination.BuybackPool,
+      from: {
+        id: account.id,
+        address: account.address,
+        balance: account.balance,
+        usdtBalance: account.usdtBalance,
+      },
+      pool: {
+        availableSpace: pool.availableSpace,
+        availableUsdt: pool.availableUsdt,
+      },
+    };
   }
 
   async deleteUser(accountId: number, dto: AdminDeleteUserDto) {

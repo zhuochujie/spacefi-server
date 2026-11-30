@@ -506,8 +506,8 @@ export class ConfigService {
       },
       {
         key: ConfigService.BUYBACK_SELL_TIER1_STEP_AMOUNT_KEY,
-        value: '500000000000000000000',
-        desc: '用户卖出第一阶段每档SPACE数量，默认500 SPACE；',
+        value: '100000000000000000000',
+        desc: '用户卖出第一阶段每档SPACE数量，默认100 SPACE；',
         isAdminEditable: true,
       },
       {
@@ -518,8 +518,8 @@ export class ConfigService {
       },
       {
         key: ConfigService.BUYBACK_SELL_TIER1_END_AMOUNT_KEY,
-        value: '5000000000000000000000',
-        desc: '用户卖出第一阶段结束累计量，默认5000 SPACE；',
+        value: '1000000000000000000000',
+        desc: '用户卖出第一阶段结束累计量，默认1000 SPACE；',
         isAdminEditable: true,
       },
       {
@@ -578,8 +578,8 @@ export class ConfigService {
       },
       {
         key: ConfigService.BUYBACK_MAKER_DEFAULT_PRICE_KEY,
-        value: '500000000000000000',
-        desc: '做市商买入SPACE每日默认价格，USDT wei；',
+        value: '400000000000000000',
+        desc: '做市商买入SPACE每日默认价格，默认0.4 USDT；',
         isAdminEditable: true,
       },
       {
@@ -602,8 +602,8 @@ export class ConfigService {
       },
       {
         key: ConfigService.BUYBACK_MAKER_FIRST_STEP_INCREASE_KEY,
-        value: '100000000000000000',
-        desc: '做市商累计买入达到首档后的首次涨价，默认0.1 USDT；',
+        value: '200000000000000000',
+        desc: '做市商累计买入达到首档后的首次涨价，默认0.2 USDT；',
         isAdminEditable: true,
       },
       {

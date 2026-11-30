@@ -24,6 +24,7 @@ import { BuybackPoolState } from 'src/buyback/entities/buyback-pool-state.entity
 import { BuybackSignature } from 'src/buyback/entities/buyback-signature.entity';
 import { BuybackTrade } from 'src/buyback/entities/buyback-trade.entity';
 import { BuybackBalanceLog } from 'src/buyback/entities/buyback-balance-log.entity';
+import { BuybackPoolBalanceLog } from 'src/buyback/entities/buyback-pool-balance-log.entity';
 
 const entities = [
   Account,
@@ -44,6 +45,7 @@ const entities = [
   BuybackSignature,
   BuybackTrade,
   BuybackBalanceLog,
+  BuybackPoolBalanceLog,
 ];
 
 @Global()

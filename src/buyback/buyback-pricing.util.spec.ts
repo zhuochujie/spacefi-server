@@ -13,8 +13,8 @@ const price = (hundredths: number) => (BigInt(hundredths) * WEI) / 100n;
 
 const userConfig: UserSellPricingConfig = {
   defaultPrice: price(20),
-  tier1EndAmount: space(5_000),
-  tier1StepAmount: space(500),
+  tier1EndAmount: space(1_000),
+  tier1StepAmount: space(100),
   tier1StepDecrease: price(1),
   tier2EndAmount: space(10_000),
   tier2StepAmount: space(1_000),
@@ -27,9 +27,9 @@ const userConfig: UserSellPricingConfig = {
 };
 
 const makerConfig: MakerBuyPricingConfig = {
-  defaultPrice: price(50),
+  defaultPrice: price(40),
   firstStepAmount: space(1_000),
-  firstStepIncrease: price(10),
+  firstStepIncrease: price(20),
   stepAmount: space(2_000),
   stepIncrease: price(1),
 };
@@ -37,11 +37,12 @@ const makerConfig: MakerBuyPricingConfig = {
 describe('buyback pricing', () => {
   it.each([
     [0, 20],
-    [500, 19],
-    [4_500, 11],
-    [5_000, 10],
-    [6_000, 9],
-    [9_000, 6],
+    [100, 19],
+    [900, 11],
+    [1_000, 10],
+    [2_000, 9],
+    [5_000, 6],
+    [6_000, 5],
     [10_000, 5],
     [29_999, 5],
   ])('prices user sell cursor %s at %s cents', (cursor, cents) => {
@@ -50,16 +51,16 @@ describe('buyback pricing', () => {
 
   it('splits user price and burn tiers in one trade', () => {
     const quote = calculateUserSellQuote(space(6_000), 0n, userConfig);
-    expect(quote.totalUsdt).toBe(space(875));
-    expect(quote.burnAmount).toBe(space(1_750));
-    expect(quote.poolSpaceAmount).toBe(space(4_250));
+    expect(quote.totalUsdt).toBe(space(555));
+    expect(quote.burnAmount).toBe(space(2_750));
+    expect(quote.poolSpaceAmount).toBe(space(3_250));
   });
 
   it('calculates the complete 30,000 SPACE daily curve', () => {
     const quote = calculateUserSellQuote(space(30_000), 0n, userConfig);
-    expect(quote.totalUsdt).toBe(space(2_175));
-    expect(quote.burnAmount).toBe(space(19_750));
-    expect(quote.poolSpaceAmount).toBe(space(10_250));
+    expect(quote.totalUsdt).toBe(space(1_755));
+    expect(quote.burnAmount).toBe(space(20_750));
+    expect(quote.poolSpaceAmount).toBe(space(9_250));
   });
 
   it('rejects user volume above the daily global maximum', () => {
@@ -69,8 +70,8 @@ describe('buyback pricing', () => {
   });
 
   it.each([
-    [0, 50],
-    [999, 50],
+    [0, 40],
+    [999, 40],
     [1_000, 60],
     [2_999, 60],
     [3_000, 61],
@@ -81,7 +82,7 @@ describe('buyback pricing', () => {
 
   it('splits the maker first price jump', () => {
     const quote = calculateMakerBuyQuote(space(1_500), 0n, makerConfig);
-    expect(quote.totalUsdt).toBe(space(800));
+    expect(quote.totalUsdt).toBe(space(700));
   });
 
   it('continues increasing the maker price without a cap', () => {

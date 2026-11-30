@@ -8,6 +8,7 @@ import { BuybackBalanceLog } from './entities/buyback-balance-log.entity';
 import { BuybackPoolState } from './entities/buyback-pool-state.entity';
 import { BuybackSignature } from './entities/buyback-signature.entity';
 import { BuybackTrade } from './entities/buyback-trade.entity';
+import { BuybackPoolBalanceLog } from './entities/buyback-pool-balance-log.entity';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { BuybackTrade } from './entities/buyback-trade.entity';
       BuybackSignature,
       BuybackTrade,
       BuybackBalanceLog,
+      BuybackPoolBalanceLog,
     ]),
     BullModule.registerQueue({
       name: 'buyback-queue',
