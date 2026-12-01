@@ -223,6 +223,13 @@ export class MinerService {
       const freeMinerRepository = manager.getRepository(FreeMiner);
       const accountBalanceLogRepository =
         manager.getRepository(AccountBalanceLog);
+      const account = await accountRepository.findOne({
+        where: { id: accountId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) {
+        throw new CustomException('UNKNOWN_ERROR', 500);
+      }
       const freeMiner = await freeMinerRepository.findOne({
         where: { accountId },
         lock: { mode: 'pessimistic_write' },
@@ -242,14 +249,6 @@ export class MinerService {
       }
       if (claimInfo.claimableReward <= 0n) {
         throw new ConflictException('FREE_MINER_CLAIM_LIMIT_REACHED');
-      }
-
-      const account = await accountRepository.findOne({
-        where: { id: accountId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!account) {
-        throw new CustomException('UNKNOWN_ERROR', 500);
       }
 
       const claimAmount = claimInfo.claimableReward;
@@ -783,75 +782,6 @@ export class MinerService {
       error instanceof QueryFailedError &&
       (error.driverError as { code?: string }).code === '23505'
     );
-  }
-
-  async resetCycleAndDistributeRewardTask() {
-    const currentTimestamp = Math.floor(Date.now() / 1000);
-    await this.dataSource.transaction(async (manager) => {
-      // 先发放奖励(存储过程)
-      await manager.query('CALL distribute_miner_rewards()');
-      await manager.query('CALL distribute_free_miner_rewards()');
-      // 重置周期
-      // 1. 查询出未出局并且周期已到的矿机
-      // 修改 cycle、cycleEndAt、rewardPerSecond
-      const accountMinerRepository = manager.getRepository(AccountMiner);
-      const list = await accountMinerRepository
-        .createQueryBuilder('am')
-        .leftJoinAndSelect('am.miner', 'miner')
-        .where('am.produced_reward < am.expected_reward')
-        .andWhere('am.cycle_end_at <= :currentTimestamp', { currentTimestamp })
-        .getMany();
-      const cycleConfig = await this.configService.getMinerCycleConfig();
-      for (const accountMiner of list) {
-        accountMiner.cycle =
-          accountMiner.cycle + cycleConfig.minerExtendedPerCycle;
-        accountMiner.cycle =
-          accountMiner.cycle > cycleConfig.maxCycle
-            ? cycleConfig.maxCycle
-            : accountMiner.cycle;
-
-        accountMiner.cycleEndAt = computeCycleEndAt(
-          currentTimestamp,
-          accountMiner.cycle,
-        );
-        accountMiner.rewardPerSecond = (
-          (BigInt(accountMiner.miner.price) * cycleConfig.cycleRewardBp) /
-          10000n /
-          BigInt(accountMiner.cycle)
-        ).toString();
-      }
-      await accountMinerRepository.save(list);
-
-      const freeMinerRepository = manager.getRepository(FreeMiner);
-      const freeMinerList = await freeMinerRepository.find({
-        where: {
-          cycleEndAt: LessThanOrEqual(currentTimestamp),
-        },
-      });
-      const freeMinerConfig = await this.configService.getFreeMinerConfig();
-      const activeFreeMinerList = freeMinerList.filter(
-        (freeMiner) =>
-          BigInt(freeMiner.producedReward) < BigInt(freeMiner.expectedReward),
-      );
-      for (const freeMiner of activeFreeMinerList) {
-        freeMiner.cycle = freeMiner.cycle + cycleConfig.minerExtendedPerCycle;
-        freeMiner.cycle =
-          freeMiner.cycle > cycleConfig.maxCycle
-            ? cycleConfig.maxCycle
-            : freeMiner.cycle;
-
-        freeMiner.cycleEndAt = computeCycleEndAt(
-          currentTimestamp,
-          freeMiner.cycle,
-        );
-        freeMiner.rewardPerSecond = (
-          (BigInt(freeMiner.price) * freeMinerConfig.cycleRewardBp) /
-          10000n /
-          BigInt(freeMiner.cycle)
-        ).toString();
-      }
-      await freeMinerRepository.save(activeFreeMinerList);
-    });
   }
 
   async checkPurchaseMinerSignatureTask() {

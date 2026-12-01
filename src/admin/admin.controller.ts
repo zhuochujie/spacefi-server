@@ -45,6 +45,7 @@ import { BuybackService } from 'src/buyback/buyback.service';
 import { BuybackAmountDto } from 'src/buyback/dto/buyback-amount.dto';
 import { AdminBuybackPoolTransferDto } from 'src/buyback/dto/admin-buyback-pool-transfer.dto';
 import { AdminBuybackPoolToAccountDto } from 'src/buyback/dto/admin-buyback-pool-to-account.dto';
+import { MinerRewardDistributionService } from 'src/miner/miner-reward-distribution.service';
 
 @Admin()
 @Controller('admin')
@@ -54,6 +55,7 @@ export class AdminController {
     private readonly maintenanceService: MaintenanceService,
     private readonly marketService: MarketService,
     private readonly buybackService: BuybackService,
+    private readonly rewardDistributionService: MinerRewardDistributionService,
   ) {}
 
   @Get('profile')
@@ -147,6 +149,12 @@ export class AdminController {
   @Get('miners')
   getMiners() {
     return this.adminService.getMiners();
+  }
+
+  @Post('miners/distribute-rewards')
+  @AdminAction('手动发放矿机奖励')
+  distributeMinerRewards() {
+    return this.rewardDistributionService.run();
   }
 
   @Post('miners')

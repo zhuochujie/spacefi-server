@@ -4,6 +4,7 @@ import { AccountService } from 'src/account/account.service';
 import { MinerService } from 'src/miner/miner.service';
 import { TelegramNotificationService } from 'src/notification/telegram-notification.service';
 import { BuybackService } from 'src/buyback/buyback.service';
+import { MinerRewardDistributionService } from 'src/miner/miner-reward-distribution.service';
 
 @Injectable()
 export class TaskSchedulerService {
@@ -14,6 +15,7 @@ export class TaskSchedulerService {
     private readonly minerService: MinerService,
     private readonly telegramNotificationService: TelegramNotificationService,
     private readonly buybackService: BuybackService,
+    private readonly rewardDistributionService: MinerRewardDistributionService,
   ) {}
 
   @Cron('30 0 * * *', { timeZone: 'Asia/Shanghai' })
@@ -45,7 +47,7 @@ export class TaskSchedulerService {
   resetCycleAndDistributeReward() {
     return this.runTask(
       'reset-cycle-and-distribute-reward',
-      () => this.minerService.resetCycleAndDistributeRewardTask(),
+      () => this.rewardDistributionService.run(),
       true,
     );
   }

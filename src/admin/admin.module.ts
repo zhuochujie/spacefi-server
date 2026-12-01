@@ -4,9 +4,15 @@ import { MarketCoreModule } from 'src/market/market-core.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { BuybackCoreModule } from 'src/buyback/buyback-core.module';
+import { MinerRewardDistributionModule } from 'src/miner/miner-reward-distribution.module';
 
 @Module({
-  imports: [MaintenanceModule, MarketCoreModule, BuybackCoreModule],
+  imports: [
+    MaintenanceModule,
+    MarketCoreModule,
+    BuybackCoreModule,
+    MinerRewardDistributionModule,
+  ],
   controllers: [AdminController],
   providers: [AdminService],
 })

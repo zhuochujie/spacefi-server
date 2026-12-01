@@ -6,9 +6,15 @@ import { TelegramNotificationService } from 'src/notification/telegram-notificat
 import { TaskSchedulerService } from './task-scheduler.service';
 import { BuybackCoreModule } from 'src/buyback/buyback-core.module';
 import { BuybackProcessor } from 'src/buyback/buyback.processor';
+import { MinerRewardDistributionModule } from 'src/miner/miner-reward-distribution.module';
 
 @Module({
-  imports: [AccountCoreModule, MinerCoreModule, BuybackCoreModule],
+  imports: [
+    AccountCoreModule,
+    MinerCoreModule,
+    MinerRewardDistributionModule,
+    BuybackCoreModule,
+  ],
   providers: [
     TaskSchedulerService,
     MinerProcessor,
