@@ -5,6 +5,18 @@ import { AccountMiner } from './entities/account-miner.entity';
 import { FreeMiner } from './entities/free-miner.entity';
 import { computeCycleEndAt } from './utils/cycle.util';
 
+type PostgresDriverError = {
+  code?: string;
+  detail?: string;
+  hint?: string;
+  where?: string;
+  schema?: string;
+  table?: string;
+  column?: string;
+  constraint?: string;
+  routine?: string;
+};
+
 @Injectable()
 export class MinerRewardDistributionService {
   private readonly logger = new Logger(MinerRewardDistributionService.name);
@@ -29,12 +41,19 @@ export class MinerRewardDistributionService {
           attempts: attempt,
         };
       } catch (error) {
-        if (!this.isDeadlock(error) || attempt >= this.maxAttempts) {
+        if (!this.isDeadlock(error)) {
           throw error;
         }
-        const delayMs = 1_000 + Math.floor(Math.random() * 2_001);
+        const canRetry = attempt < this.maxAttempts;
+        const delayMs = canRetry
+          ? 1_000 + Math.floor(Math.random() * 2_001)
+          : undefined;
+        this.logDeadlock(error, attempt, delayMs);
+        if (!canRetry) {
+          throw error;
+        }
         this.logger.warn(
-          `奖励发放发生死锁，${delayMs}ms 后进行第 ${attempt + 1} 次尝试`,
+          `奖励发放死锁事务已回滚，${delayMs}ms 后进行第 ${attempt + 1} 次尝试`,
         );
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
@@ -107,10 +126,57 @@ export class MinerRewardDistributionService {
     });
   }
 
-  private isDeadlock(error: unknown) {
+  private isDeadlock(error: unknown): error is QueryFailedError {
     return (
       error instanceof QueryFailedError &&
       (error.driverError as { code?: string }).code === '40P01'
+    );
+  }
+
+  private logDeadlock(
+    error: QueryFailedError,
+    attempt: number,
+    retryDelayMs?: number,
+  ) {
+    const driverError = error.driverError as PostgresDriverError;
+    const fields = [
+      `奖励发放检测到数据库死锁`,
+      `attempt=${attempt}/${this.maxAttempts}`,
+      `retryDelayMs=${retryDelayMs ?? 'none'}`,
+      `code=${driverError.code ?? '-'}`,
+      `detail=${this.logValue(driverError.detail)}`,
+      `hint=${this.logValue(driverError.hint)}`,
+      `where=${this.logValue(driverError.where)}`,
+      `schema=${driverError.schema ?? '-'}`,
+      `table=${driverError.table ?? '-'}`,
+      `column=${driverError.column ?? '-'}`,
+      `constraint=${driverError.constraint ?? '-'}`,
+      `routine=${driverError.routine ?? '-'}`,
+      `query=${this.logValue(error.query)}`,
+      `parameters=${this.logValue(error.parameters)}`,
+    ];
+    this.logger.error(fields.join(' '), error.stack);
+  }
+
+  private logValue(value: unknown) {
+    if (value === undefined || value === null) return '-';
+    let normalized: string;
+    if (typeof value === 'string') {
+      normalized = value;
+    } else {
+      try {
+        normalized = JSON.stringify(value, (_, item: unknown) =>
+          typeof item === 'bigint' ? item.toString() : item,
+        );
+      } catch {
+        normalized = '[unserializable]';
+      }
+    }
+    const singleLine = normalized.replace(/\s+/g, ' ').trim();
+    return JSON.stringify(
+      singleLine.length > 1_500
+        ? `${singleLine.slice(0, 1_497)}...`
+        : singleLine,
     );
   }
 }
