@@ -97,39 +97,65 @@ export class MarketService implements OnModuleDestroy {
       );
     }
 
-    const includeSuperiorChain = query.side === MarketOrderSide.Buy;
-    const relatedRows = await this.dataSource.query<{ address: string }[]>(
+    type RelatedAccount = { address: string; isMarketMaker: boolean };
+    const subordinatePromise = this.dataSource.query<RelatedAccount[]>(
       `
-      SELECT lower(related_account.address) AS address
-      FROM (
-        SELECT relation.subordinate_id AS account_id
-        FROM account_relation relation
-        WHERE relation.superior_id = $1
-        ${
-          includeSuperiorChain
-            ? `
-        UNION
-        SELECT relation.superior_id AS account_id
-        FROM account_relation relation
-        WHERE relation.subordinate_id = $1
-
-        UNION
-        SELECT maker.id AS account_id
-        FROM account maker
-        WHERE maker.is_market_maker = true
-        `
-            : ''
-        }
-      ) related
-      JOIN account related_account
-        ON related_account.id = related.account_id
+      SELECT
+        lower(subordinate.address) AS address,
+        subordinate.is_market_maker AS "isMarketMaker"
+      FROM account_relation relation
+      JOIN account subordinate ON subordinate.id = relation.subordinate_id
+      WHERE relation.superior_id = $1
       `,
       [accountId],
     );
+    const buySide = query.side === MarketOrderSide.Buy;
+    const [subordinateRows, superiorRows, marketMakerRows] = await Promise.all([
+      subordinatePromise,
+      buySide
+        ? this.dataSource.query<RelatedAccount[]>(
+            `
+            SELECT
+              lower(superior.address) AS address,
+              superior.is_market_maker AS "isMarketMaker"
+            FROM account_relation relation
+            JOIN account superior ON superior.id = relation.superior_id
+            WHERE relation.subordinate_id = $1
+            `,
+            [accountId],
+          )
+        : Promise.resolve([]),
+      buySide
+        ? this.dataSource.query<RelatedAccount[]>(
+            `
+            SELECT lower(address) AS address, true AS "isMarketMaker"
+            FROM account
+            WHERE is_market_maker = true
+            `,
+          )
+        : Promise.resolve([]),
+    ]);
 
-    const makers = Array.from(
-      new Set([account.address, ...relatedRows.map((row) => row.address)]),
+    const uniqueAddresses = (items: string[]) => Array.from(new Set(items));
+    const teamRows = [
+      { address: account.address, isMarketMaker: account.isMarketMaker },
+      ...subordinateRows,
+      ...superiorRows,
+    ];
+    const marketMakers = uniqueAddresses(
+      marketMakerRows.map((row) => row.address),
     );
+    const makers = uniqueAddresses([
+      ...teamRows.map((row) => row.address),
+      ...marketMakers,
+    ]);
+    const nonMarketDefaultMakers = uniqueAddresses(
+      teamRows.filter((row) => !row.isMarketMaker).map((row) => row.address),
+    );
+    const downlineVisibleMakers = uniqueAddresses([
+      account.address,
+      ...superiorRows.map((row) => row.address),
+    ]);
 
     if (makers.length > 50_000) {
       throw new PayloadTooLargeException('TEAM_ADDRESS_LIMIT_EXCEEDED');
@@ -147,6 +173,9 @@ export class MarketService implements OnModuleDestroy {
           },
           body: JSON.stringify({
             makers,
+            marketMakers,
+            nonMarketDefaultMakers,
+            downlineVisibleMakers,
             side: query.side,
             page: query.page,
             pageSize: query.pageSize,
