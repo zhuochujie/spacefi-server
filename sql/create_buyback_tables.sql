@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS buyback_pool_state (
   total_burned_space NUMERIC(28,0) NOT NULL DEFAULT 0,
   daily_sell_space NUMERIC(28,0) NOT NULL DEFAULT 0,
   daily_maker_buy_space NUMERIC(28,0) NOT NULL DEFAULT 0,
+  sell_price_cycle_start_at INTEGER NOT NULL DEFAULT 0,
+  sell_price_cycle_space NUMERIC(28,0) NOT NULL DEFAULT 0,
   business_date VARCHAR(10) NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL DEFAULT 0
 );

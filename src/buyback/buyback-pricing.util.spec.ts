@@ -20,7 +20,6 @@ const userConfig: UserSellPricingConfig = {
   tier2StepAmount: space(1_000),
   tier2StepDecrease: price(1),
   fixedPrice: price(5),
-  dailyMaxAmount: space(30_000),
   tier1BurnBp: 2_500n,
   tier2BurnBp: 5_000n,
   tier3BurnBp: 8_000n,
@@ -56,17 +55,22 @@ describe('buyback pricing', () => {
     expect(quote.poolSpaceAmount).toBe(space(3_250));
   });
 
-  it('calculates the complete 30,000 SPACE daily curve', () => {
+  it('calculates the complete first 30,000 SPACE price curve', () => {
     const quote = calculateUserSellQuote(space(30_000), 0n, userConfig);
     expect(quote.totalUsdt).toBe(space(1_755));
     expect(quote.burnAmount).toBe(space(20_750));
     expect(quote.poolSpaceAmount).toBe(space(9_250));
   });
 
-  it('rejects user volume above the daily global maximum', () => {
-    expect(() =>
-      calculateUserSellQuote(space(1), space(30_000), userConfig),
-    ).toThrow('BUYBACK_DAILY_GLOBAL_LIMIT_EXCEEDED');
+  it('keeps fixed price and burn ratio beyond the daily maximum', () => {
+    const quote = calculateUserSellQuote(
+      space(1_000),
+      space(30_000),
+      userConfig,
+    );
+    expect(quote.totalUsdt).toBe(space(50));
+    expect(quote.burnAmount).toBe(space(800));
+    expect(quote.poolSpaceAmount).toBe(space(200));
   });
 
   it.each([

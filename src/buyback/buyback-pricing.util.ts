@@ -9,7 +9,6 @@ export type UserSellPricingConfig = {
   tier2StepAmount: bigint;
   tier2StepDecrease: bigint;
   fixedPrice: bigint;
-  dailyMaxAmount: bigint;
   tier1BurnBp: bigint;
   tier2BurnBp: bigint;
   tier3BurnBp: bigint;
@@ -61,9 +60,7 @@ export function calculateUserSellQuote(
   initialCursor: bigint,
   config: UserSellPricingConfig,
 ) {
-  if (amount <= 0n || initialCursor + amount > config.dailyMaxAmount) {
-    throw new RangeError('BUYBACK_DAILY_GLOBAL_LIMIT_EXCEEDED');
-  }
+  if (amount <= 0n) throw new RangeError('INVALID_AMOUNT');
 
   let remaining = amount;
   let cursor = initialCursor;
@@ -95,7 +92,7 @@ export function calculateUserSellQuote(
           : config.tier2EndAmount;
       burnBp = config.tier2BurnBp;
     } else {
-      boundary = config.dailyMaxAmount;
+      boundary = cursor + remaining;
       burnBp = config.tier3BurnBp;
     }
 

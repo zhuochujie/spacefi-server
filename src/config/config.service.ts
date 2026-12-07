@@ -51,6 +51,8 @@ export class ConfigService {
     'BUYBACK_SELL_TIER2_STEP_DECREASE_WEI';
   static readonly BUYBACK_SELL_DAILY_MAX_AMOUNT_KEY =
     'BUYBACK_SELL_DAILY_MAX_AMOUNT_WEI';
+  static readonly BUYBACK_SELL_PRICE_RESET_DAYS_KEY =
+    'BUYBACK_SELL_PRICE_RESET_DAYS';
   static readonly BUYBACK_SELL_TIER1_BURN_BP_KEY = 'BUYBACK_SELL_TIER1_BURN_BP';
   static readonly BUYBACK_SELL_TIER2_BURN_BP_KEY = 'BUYBACK_SELL_TIER2_BURN_BP';
   static readonly BUYBACK_SELL_TIER3_BURN_BP_KEY = 'BUYBACK_SELL_TIER3_BURN_BP';
@@ -247,6 +249,7 @@ export class ConfigService {
       ConfigService.BUYBACK_SELL_TIER2_STEP_AMOUNT_KEY,
       ConfigService.BUYBACK_SELL_TIER2_STEP_DECREASE_KEY,
       ConfigService.BUYBACK_SELL_DAILY_MAX_AMOUNT_KEY,
+      ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY,
       ConfigService.BUYBACK_SELL_TIER1_BURN_BP_KEY,
       ConfigService.BUYBACK_SELL_TIER2_BURN_BP_KEY,
       ConfigService.BUYBACK_SELL_TIER3_BURN_BP_KEY,
@@ -298,6 +301,10 @@ export class ConfigService {
       sellDailyMaxAmount: this.parsePositiveBigInt(
         ConfigService.BUYBACK_SELL_DAILY_MAX_AMOUNT_KEY,
         configMap.get(ConfigService.BUYBACK_SELL_DAILY_MAX_AMOUNT_KEY),
+      ),
+      sellPriceResetDays: this.parsePositiveInteger(
+        ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY,
+        configMap.get(ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY),
       ),
       sellTier1BurnBp: this.parseBp(
         ConfigService.BUYBACK_SELL_TIER1_BURN_BP_KEY,
@@ -561,6 +568,12 @@ export class ConfigService {
         key: ConfigService.BUYBACK_SELL_DAILY_MAX_AMOUNT_KEY,
         value: '30000000000000000000000',
         desc: '全平台每日最大用户卖出数量，默认30000 SPACE；',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY,
+        value: '10',
+        desc: '用户卖出价格与销毁档位累计周期天数，默认10天；周期到期后恢复默认价格',
         isAdminEditable: true,
       },
       {

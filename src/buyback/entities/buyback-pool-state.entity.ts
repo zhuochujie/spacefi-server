@@ -26,6 +26,12 @@ export class BuybackPoolState {
   @Column({ type: 'numeric', precision: 28, scale: 0, default: 0 })
   dailyMakerBuySpace!: string;
 
+  @Column({ type: 'integer', default: 0 })
+  sellPriceCycleStartAt!: number;
+
+  @Column({ type: 'numeric', precision: 28, scale: 0, default: 0 })
+  sellPriceCycleSpace!: string;
+
   @Column({ length: 10, default: '' })
   businessDate!: string;
 

@@ -1961,6 +1961,7 @@ export class AdminService {
       ConfigService.MINER_EXTENDED_PER_CYCLE_SECONDS_KEY,
       ConfigService.FEE_EXEMPT_MIN_NODE_LEVEL_KEY,
       ConfigService.FEE_EXEMPT_MIN_VIP_LEVEL_KEY,
+      ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY,
     ]);
 
     if (positiveIntegerKeys.has(key)) {

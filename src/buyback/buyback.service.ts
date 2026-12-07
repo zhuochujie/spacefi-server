@@ -77,8 +77,9 @@ export class BuybackService {
     ]);
     if (!account || !pool) throw new NotFoundException('ACCOUNT_NOT_FOUND');
     const state = this.normalizeDailyState(pool);
+    const priceCycle = this.normalizeSellPriceCycle(pool, config);
     const sellPrice = getUserSellPrice(
-      state.dailySellSpace,
+      priceCycle.sellPriceCycleSpace,
       this.getUserSellPricingConfig(config),
     );
     const makerPrice = getMakerBuyPrice(
@@ -124,6 +125,9 @@ export class BuybackService {
       maxSellSpace: maxSellSpace.toString(),
       dailyGlobalSellLimit: config.sellDailyMaxAmount.toString(),
       globalRemainingSellSpace: globalRemainingSellSpace.toString(),
+      sellPriceCycleSpace: priceCycle.sellPriceCycleSpace.toString(),
+      sellPriceCycleStartAt: priceCycle.sellPriceCycleStartAt,
+      sellPriceCycleEndAt: priceCycle.sellPriceCycleEndAt,
     };
   }
 
@@ -142,6 +146,7 @@ export class BuybackService {
     );
     if (!pool) throw new NotFoundException('BUYBACK_POOL_NOT_FOUND');
     const state = this.normalizeDailyState(pool);
+    const priceCycle = this.normalizeSellPriceCycle(pool, config);
     return {
       enabled: config.enabled,
       availableSpace: pool.availableSpace,
@@ -152,6 +157,9 @@ export class BuybackService {
       dailySellSpace: state.dailySellSpace.toString(),
       dailyMakerBuySpace: state.dailyMakerBuySpace.toString(),
       businessDate: pool.businessDate,
+      sellPriceCycleSpace: priceCycle.sellPriceCycleSpace.toString(),
+      sellPriceCycleStartAt: priceCycle.sellPriceCycleStartAt,
+      sellPriceCycleEndAt: priceCycle.sellPriceCycleEndAt,
       updatedAt: pool.updatedAt,
       dailyGlobalSellLimit: config.sellDailyMaxAmount.toString(),
       globalRemainingSellSpace: (state.dailySellSpace <
@@ -160,7 +168,7 @@ export class BuybackService {
         : 0n
       ).toString(),
       sellPrice: getUserSellPrice(
-        state.dailySellSpace,
+        priceCycle.sellPriceCycleSpace,
         this.getUserSellPricingConfig(config),
       ).toString(),
       makerPrice: getMakerBuyPrice(
@@ -651,10 +659,16 @@ export class BuybackService {
   async resetDailyState() {
     return this.dataSource.transaction(async (manager) => {
       const pool = await this.lockPool(manager);
+      const config = await this.configService.getBuybackConfig();
       this.resetDaily(pool);
+      this.resetSellPriceCycle(pool, config);
       pool.updatedAt = Math.floor(Date.now() / 1000);
       await manager.save(pool);
-      return { businessDate: pool.businessDate };
+      return {
+        businessDate: pool.businessDate,
+        sellPriceCycleStartAt: pool.sellPriceCycleStartAt,
+        sellPriceCycleSpace: pool.sellPriceCycleSpace,
+      };
     });
   }
 
@@ -669,6 +683,7 @@ export class BuybackService {
     if (!pool) throw new NotFoundException('BUYBACK_POOL_NOT_FOUND');
     if (!config.enabled) throw new ForbiddenException('BUYBACK_DISABLED');
     const state = this.normalizeDailyState(pool);
+    const priceCycle = this.normalizeSellPriceCycle(pool, config);
     if (!makerBuy) {
       const sellQuota = await this.getDailySellQuota(
         this.dataSource.manager,
@@ -688,7 +703,7 @@ export class BuybackService {
         )
       : calculateUserSellQuote(
           space,
-          state.dailySellSpace,
+          priceCycle.sellPriceCycleSpace,
           this.getUserSellPricingConfig(config),
         );
     const feeAmount = makerBuy
@@ -722,6 +737,7 @@ export class BuybackService {
     return this.dataSource.transaction(async (manager) => {
       const pool = await this.lockPool(manager);
       this.resetDaily(pool);
+      this.resetSellPriceCycle(pool, config);
       const account = await manager.getRepository(Account).findOne({
         where: { id: accountId },
         lock: { mode: 'pessimistic_write' },
@@ -740,7 +756,7 @@ export class BuybackService {
         throw new ConflictException('BUYBACK_DAILY_GLOBAL_LIMIT_EXCEEDED');
       const quote = calculateUserSellQuote(
         space,
-        BigInt(pool.dailySellSpace),
+        BigInt(pool.sellPriceCycleSpace),
         this.getUserSellPricingConfig(config),
       );
       if (quote.totalUsdt <= 0n)
@@ -769,6 +785,9 @@ export class BuybackService {
         BigInt(pool.availableUsdt) - receivedUsdt
       ).toString();
       pool.dailySellSpace = (BigInt(pool.dailySellSpace) + space).toString();
+      pool.sellPriceCycleSpace = (
+        BigInt(pool.sellPriceCycleSpace) + space
+      ).toString();
       pool.updatedAt = Math.floor(Date.now() / 1000);
       await manager.save([account, pool]);
       await this.saveLog(
@@ -1014,6 +1033,47 @@ export class BuybackService {
     }
   }
 
+  private normalizeSellPriceCycle(
+    pool: BuybackPoolState,
+    config: BuybackConfig,
+    currentTimestamp = Math.floor(Date.now() / 1000),
+  ) {
+    const duration = config.sellPriceResetDays * 24 * 60 * 60;
+    let sellPriceCycleStartAt = pool.sellPriceCycleStartAt;
+    let sellPriceCycleSpace = BigInt(pool.sellPriceCycleSpace);
+
+    if (sellPriceCycleStartAt <= 0) {
+      sellPriceCycleStartAt = this.shanghaiDayStartTimestamp();
+      sellPriceCycleSpace = BigInt(pool.dailySellSpace);
+    }
+
+    if (currentTimestamp >= sellPriceCycleStartAt + duration) {
+      const elapsedCycles = Math.floor(
+        (currentTimestamp - sellPriceCycleStartAt) / duration,
+      );
+      sellPriceCycleStartAt += elapsedCycles * duration;
+      sellPriceCycleSpace = 0n;
+    }
+
+    return {
+      sellPriceCycleStartAt,
+      sellPriceCycleEndAt: sellPriceCycleStartAt + duration,
+      sellPriceCycleSpace,
+    };
+  }
+
+  private resetSellPriceCycle(pool: BuybackPoolState, config: BuybackConfig) {
+    const state = this.normalizeSellPriceCycle(pool, config);
+    pool.sellPriceCycleStartAt = state.sellPriceCycleStartAt;
+    pool.sellPriceCycleSpace = state.sellPriceCycleSpace.toString();
+  }
+
+  private shanghaiDayStartTimestamp() {
+    return Math.floor(
+      new Date(`${this.shanghaiDate()}T00:00:00+08:00`).getTime() / 1000,
+    );
+  }
+
   private shanghaiDate() {
     return new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Shanghai',
@@ -1086,7 +1146,6 @@ export class BuybackService {
       tier2StepAmount: config.sellTier2StepAmount,
       tier2StepDecrease: config.sellTier2StepDecrease,
       fixedPrice: config.sellFixedPrice,
-      dailyMaxAmount: config.sellDailyMaxAmount,
       tier1BurnBp: config.sellTier1BurnBp,
       tier2BurnBp: config.sellTier2BurnBp,
       tier3BurnBp: config.sellTier3BurnBp,
