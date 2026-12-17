@@ -25,6 +25,12 @@ import { BuybackSignature } from 'src/buyback/entities/buyback-signature.entity'
 import { BuybackTrade } from 'src/buyback/entities/buyback-trade.entity';
 import { BuybackBalanceLog } from 'src/buyback/entities/buyback-balance-log.entity';
 import { BuybackPoolBalanceLog } from 'src/buyback/entities/buyback-pool-balance-log.entity';
+import { DonationRound } from 'src/donation/entities/donation-round.entity';
+import { DonationTicket } from 'src/donation/entities/donation-ticket.entity';
+import { DonationState } from 'src/donation/entities/donation-state.entity';
+import { DonationBurnLog } from 'src/donation/entities/donation-burn-log.entity';
+import { ContributionLog } from 'src/donation/entities/contribution-log.entity';
+import { MarketMakerContributionQualification } from 'src/donation/entities/market-maker-contribution-qualification.entity';
 
 const entities = [
   Account,
@@ -46,6 +52,12 @@ const entities = [
   BuybackTrade,
   BuybackBalanceLog,
   BuybackPoolBalanceLog,
+  DonationRound,
+  DonationTicket,
+  DonationState,
+  DonationBurnLog,
+  ContributionLog,
+  MarketMakerContributionQualification,
 ];
 
 @Global()

@@ -113,6 +113,7 @@ export class AuthService {
       usdtBalance: account.usdtBalance,
       buybackSpaceBalance: account.buybackSpaceBalance,
       buybackUsdtBalance: account.buybackUsdtBalance,
+      contributionBalance: account.contributionBalance,
       canInvite,
       isMarketMaker: account.isMarketMaker,
       marketMakerSyncedAt: account.marketMakerSyncedAt,

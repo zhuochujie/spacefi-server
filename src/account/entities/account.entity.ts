@@ -31,6 +31,9 @@ export class Account {
   @Column({ type: 'numeric', precision: 28, scale: 0, default: 0 })
   buybackUsdtBalance!: string;
 
+  @Column({ type: 'numeric', precision: 28, scale: 0, default: 0 })
+  contributionBalance!: string;
+
   @Column({ default: 0 })
   nodeLevel!: number;
 

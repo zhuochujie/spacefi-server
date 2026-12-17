@@ -74,6 +74,17 @@ export class ConfigService {
     'BUYBACK_MAKER_FEE_SUBSIDY_BP';
   static readonly BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY =
     'BUYBACK_PUBLIC_MAKER_TRADES_START_AT';
+  static readonly DONATION_ENABLED_KEY = 'DONATION_ENABLED';
+  static readonly DONATION_TICKET_PRICE_KEY = 'DONATION_TICKET_PRICE_WEI';
+  static readonly DONATION_MIN_TICKET_COUNT_KEY = 'DONATION_MIN_TICKET_COUNT';
+  static readonly DONATION_MIN_PARTICIPANT_COUNT_KEY =
+    'DONATION_MIN_PARTICIPANT_COUNT';
+  static readonly DONATION_INTERVAL_SECONDS_KEY = 'DONATION_INTERVAL_SECONDS';
+  static readonly DONATION_REWARD_BP_KEY = 'DONATION_REWARD_BP';
+  static readonly DONATION_CONTRIBUTION_PER_SPACE_KEY =
+    'DONATION_CONTRIBUTION_PER_SPACE_WEI';
+  static readonly DONATION_MARKET_MAKER_PRICE_KEY =
+    'DONATION_MARKET_MAKER_CONTRIBUTION_PRICE_WEI';
 
   constructor(
     @InjectRepository(Config)
@@ -379,6 +390,56 @@ export class ConfigService {
     );
   }
 
+  async getDonationConfig() {
+    const keys = [
+      ConfigService.DONATION_ENABLED_KEY,
+      ConfigService.DONATION_TICKET_PRICE_KEY,
+      ConfigService.DONATION_MIN_TICKET_COUNT_KEY,
+      ConfigService.DONATION_MIN_PARTICIPANT_COUNT_KEY,
+      ConfigService.DONATION_INTERVAL_SECONDS_KEY,
+      ConfigService.DONATION_REWARD_BP_KEY,
+      ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
+      ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
+    ];
+    const values = await this.getConfigMap(keys);
+    return {
+      enabled: this.parseBooleanLike(
+        ConfigService.DONATION_ENABLED_KEY,
+        values.get(ConfigService.DONATION_ENABLED_KEY),
+      ),
+      ticketPrice: this.parsePositiveBigInt(
+        ConfigService.DONATION_TICKET_PRICE_KEY,
+        values.get(ConfigService.DONATION_TICKET_PRICE_KEY),
+      ),
+      minTicketCount: this.parsePositiveInteger(
+        ConfigService.DONATION_MIN_TICKET_COUNT_KEY,
+        values.get(ConfigService.DONATION_MIN_TICKET_COUNT_KEY),
+      ),
+      minParticipantCount: this.parsePositiveInteger(
+        ConfigService.DONATION_MIN_PARTICIPANT_COUNT_KEY,
+        values.get(ConfigService.DONATION_MIN_PARTICIPANT_COUNT_KEY),
+      ),
+      intervalSeconds: this.parsePositiveInteger(
+        ConfigService.DONATION_INTERVAL_SECONDS_KEY,
+        values.get(ConfigService.DONATION_INTERVAL_SECONDS_KEY),
+      ),
+      rewardBp: Number(
+        this.parseBp(
+          ConfigService.DONATION_REWARD_BP_KEY,
+          values.get(ConfigService.DONATION_REWARD_BP_KEY),
+        ),
+      ),
+      contributionPerSpace: this.parsePositiveBigInt(
+        ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
+        values.get(ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY),
+      ),
+      marketMakerContributionPrice: this.parsePositiveBigInt(
+        ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
+        values.get(ConfigService.DONATION_MARKET_MAKER_PRICE_KEY),
+      ),
+    };
+  }
+
   async getDividendRules(
     category: DividendRuleCategory,
     token: AccountBalanceLogToken,
@@ -652,6 +713,54 @@ export class ConfigService {
         key: ConfigService.BUYBACK_PUBLIC_MAKER_TRADES_START_AT_KEY,
         value: shanghaiTodayStart.toString(),
         desc: '用户端公开做市商买入记录的起始时间，秒级时间戳；默认部署当天北京时间00:00',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_ENABLED_KEY,
+        value: '0',
+        desc: 'SPACE捐赠生态开关，1开启，0关闭',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_TICKET_PRICE_KEY,
+        value: '10000000000000000000',
+        desc: '每份捐赠凭证价格，SPACE wei，默认10 SPACE',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_MIN_TICKET_COUNT_KEY,
+        value: '5',
+        desc: '回馈结算最低凭证数量，默认5',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_MIN_PARTICIPANT_COUNT_KEY,
+        value: '2',
+        desc: '回馈结算最低参与人数，默认2',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_INTERVAL_SECONDS_KEY,
+        value: '14400',
+        desc: '捐赠回馈检查周期秒数，默认4小时',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_REWARD_BP_KEY,
+        value: '5000',
+        desc: '捐赠总额用于回馈的比例，默认50%',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
+        value: '500000000000000000',
+        desc: '每捐赠1 SPACE获得的贡献值，贡献值wei，默认0.5',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
+        value: '2000000000000000000000',
+        desc: '兑换永久做市商申请资格所需贡献值，默认2000',
         isAdminEditable: true,
       },
     ];

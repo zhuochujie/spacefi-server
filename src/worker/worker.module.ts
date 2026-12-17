@@ -7,6 +7,7 @@ import { TaskSchedulerService } from './task-scheduler.service';
 import { BuybackCoreModule } from 'src/buyback/buyback-core.module';
 import { BuybackProcessor } from 'src/buyback/buyback.processor';
 import { MinerRewardDistributionModule } from 'src/miner/miner-reward-distribution.module';
+import { DonationCoreModule } from 'src/donation/donation-core.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { MinerRewardDistributionModule } from 'src/miner/miner-reward-distributi
     MinerCoreModule,
     MinerRewardDistributionModule,
     BuybackCoreModule,
+    DonationCoreModule,
   ],
   providers: [
     TaskSchedulerService,

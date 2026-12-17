@@ -5,6 +5,7 @@ import { MinerService } from 'src/miner/miner.service';
 import { TelegramNotificationService } from 'src/notification/telegram-notification.service';
 import { BuybackService } from 'src/buyback/buyback.service';
 import { MinerRewardDistributionService } from 'src/miner/miner-reward-distribution.service';
+import { DonationService } from 'src/donation/donation.service';
 
 @Injectable()
 export class TaskSchedulerService {
@@ -16,6 +17,7 @@ export class TaskSchedulerService {
     private readonly telegramNotificationService: TelegramNotificationService,
     private readonly buybackService: BuybackService,
     private readonly rewardDistributionService: MinerRewardDistributionService,
+    private readonly donationService: DonationService,
   ) {}
 
   @Cron('30 0 * * *', { timeZone: 'Asia/Shanghai' })
@@ -70,6 +72,13 @@ export class TaskSchedulerService {
   resetBuybackDailyState() {
     return this.runTask('reset-buyback-daily-state', () =>
       this.buybackService.resetDailyState(),
+    );
+  }
+
+  @Cron(CronExpression.EVERY_5_MINUTES, { timeZone: 'Asia/Shanghai' })
+  settleDonationRound() {
+    return this.runTask('settle-donation-round', () =>
+      this.donationService.settleDueRound(),
     );
   }
 

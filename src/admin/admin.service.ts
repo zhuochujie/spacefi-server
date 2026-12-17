@@ -1931,6 +1931,7 @@ export class AdminService {
       ConfigService.BUYBACK_SELL_TIER2_BURN_BP_KEY,
       ConfigService.BUYBACK_SELL_TIER3_BURN_BP_KEY,
       ConfigService.BUYBACK_MAKER_FEE_SUBSIDY_BP_KEY,
+      ConfigService.DONATION_REWARD_BP_KEY,
     ]);
 
     if (bpKeys.has(key) && numericValue > 10000n) {
@@ -1962,6 +1963,9 @@ export class AdminService {
       ConfigService.FEE_EXEMPT_MIN_NODE_LEVEL_KEY,
       ConfigService.FEE_EXEMPT_MIN_VIP_LEVEL_KEY,
       ConfigService.BUYBACK_SELL_PRICE_RESET_DAYS_KEY,
+      ConfigService.DONATION_MIN_TICKET_COUNT_KEY,
+      ConfigService.DONATION_MIN_PARTICIPANT_COUNT_KEY,
+      ConfigService.DONATION_INTERVAL_SECONDS_KEY,
     ]);
 
     if (positiveIntegerKeys.has(key)) {
@@ -1986,6 +1990,9 @@ export class AdminService {
       ConfigService.BUYBACK_MAKER_STEP_AMOUNT_KEY,
       ConfigService.BUYBACK_MAKER_STEP_INCREASE_KEY,
       ConfigService.BUYBACK_MAKER_FIRST_STEP_INCREASE_KEY,
+      ConfigService.DONATION_TICKET_PRICE_KEY,
+      ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
+      ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
     ]);
     if (positiveBigIntKeys.has(key) && numericValue <= 0n) {
       throw new BadRequestException('INVALID_CONFIG_FORMAT');
@@ -2071,7 +2078,8 @@ export class AdminService {
     if (
       (key === ConfigService.FREE_MINER_CAN_INVITE_KEY ||
         key === ConfigService.BUYBACK_ENABLED_KEY ||
-        key === ConfigService.BUYBACK_MAKER_FEE_SUBSIDY_ENABLED_KEY) &&
+        key === ConfigService.BUYBACK_MAKER_FEE_SUBSIDY_ENABLED_KEY ||
+        key === ConfigService.DONATION_ENABLED_KEY) &&
       !['0', '1'].includes(value)
     ) {
       throw new BadRequestException('INVALID_CONFIG_FORMAT');

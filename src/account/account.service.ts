@@ -34,6 +34,7 @@ import { AccountMiner } from 'src/miner/entities/account-miner.entity';
 import { FreeMiner } from 'src/miner/entities/free-miner.entity';
 import { DividendLevelStat } from './entities/dividend-level-stat.entity';
 import { MarketMakerWhitelist } from './entities/market-maker-whitelist.entity';
+import { MarketMakerContributionQualification } from 'src/donation/entities/market-maker-contribution-qualification.entity';
 
 type DividendDistributionStat = {
   recipientCount: number;
@@ -292,6 +293,9 @@ export class AccountService {
     const isWhitelisted = await this.dataSource
       .getRepository(MarketMakerWhitelist)
       .exists({ where: { accountId } });
+    const hasContributionQualification = await this.dataSource
+      .getRepository(MarketMakerContributionQualification)
+      .exists({ where: { accountId } });
     const effectiveVipLevel = Math.max(
       account.vipLevel,
       account.manualVipLevel,
@@ -301,7 +305,8 @@ export class AccountService {
     const eligible =
       account.nodeLevel === eligibilityConfig.nodeLevel ||
       effectiveVipLevel >= eligibilityConfig.vipLevel ||
-      isWhitelisted;
+      isWhitelisted ||
+      hasContributionQualification;
     if (!eligible) {
       this.logger.warn('不满足做市商申请条件');
       throw new ForbiddenException('MARKET_MAKER_REQUIREMENTS_NOT_MET');

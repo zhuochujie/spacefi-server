@@ -18,6 +18,7 @@ import { NoticeModule } from 'src/notice/notice.module';
 import { TestModule } from 'src/test/test.module';
 import { Web3Module } from 'src/web3/web3.module';
 import { UserDataInitializerService } from './user-data-initializer.service';
+import { DonationModule } from 'src/donation/donation.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { UserDataInitializerService } from './user-data-initializer.service';
     BuybackModule,
     ConfigModule,
     NoticeModule,
+    DonationModule,
     // TestModule,
   ],
   controllers: [AppController],
