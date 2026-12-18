@@ -11,8 +11,8 @@ import { DataSource } from 'typeorm';
 import { Account } from '../account/entities/account.entity';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator';
 
-const READ_ONLY = 'account:read-only';
-export const ReadOnlyOperation = () => SetMetadata(READ_ONLY, true);
+const ALLOW_WHEN_FROZEN = 'account:allow-when-frozen';
+export const AllowWhenFrozen = () => SetMetadata(ALLOW_WHEN_FROZEN, true);
 
 @Injectable()
 export class AccountFreezeGuard implements CanActivate {
@@ -34,7 +34,7 @@ export class AccountFreezeGuard implements CanActivate {
     if (!request.account?.sub) throw new UnauthorizedException('UNAUTHORIZED');
     if (
       ['GET', 'HEAD', 'OPTIONS'].includes(request.method) ||
-      this.reflector.get<boolean>(READ_ONLY, context.getHandler())
+      this.reflector.get<boolean>(ALLOW_WHEN_FROZEN, context.getHandler())
     )
       return true;
     const account = await this.db.getRepository(Account).findOne({

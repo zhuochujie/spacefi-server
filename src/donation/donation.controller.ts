@@ -4,6 +4,7 @@ import {
   type JwtAccount,
 } from 'src/common/decorators/current-account.decorator';
 import { DonationService } from './donation.service';
+import { AllowWhenFrozen } from '../auth/account-freeze.guard';
 import { PurchaseDonationTicketsDto } from './dto/purchase-donation-tickets.dto';
 import {
   DonationPageQueryDto,
@@ -20,6 +21,7 @@ export class DonationController {
   }
 
   @Post('tickets')
+  @AllowWhenFrozen()
   purchase(
     @CurrentAccount() account: JwtAccount,
     @Body() dto: PurchaseDonationTicketsDto,
