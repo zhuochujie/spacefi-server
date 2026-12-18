@@ -76,6 +76,7 @@ export class AdminService {
         usdtBalance: string;
         nodeLevel: number;
         isMarketMaker: boolean;
+        isFrozen: boolean;
         createdAt: number;
         teamCount: number | string;
         teamPerformance: string;
@@ -104,6 +105,7 @@ export class AdminService {
         account.usdt_balance::text AS "usdtBalance",
         account.node_level AS "nodeLevel",
         account.is_market_maker AS "isMarketMaker",
+        account.is_frozen AS "isFrozen",
         account.created_at AS "createdAt",
         COALESCE(team_stats.team_count, 0) AS "teamCount",
         COALESCE(team_stats.team_performance, '0') AS "teamPerformance",
@@ -176,6 +178,12 @@ export class AdminService {
       usdtBalance: account.usdtBalance,
       createdAt: account.createdAt,
     };
+  }
+
+  async setAccountFrozen(id: number, isFrozen: boolean) {
+    const result = await this.dataSource.getRepository(Account).update(id, { isFrozen });
+    if (!result.affected) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+    return { id, isFrozen };
   }
 
   async updateMarketMakerWhitelist(accountId: number, enabled: boolean) {

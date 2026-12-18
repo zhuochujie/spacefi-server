@@ -40,6 +40,9 @@ export class Account {
   @Column({ default: false })
   isMarketMaker!: boolean;
 
+  @Column({ type: 'boolean', default: false, select: false })
+  isFrozen!: boolean;
+
   @Column({ type: 'integer', nullable: true })
   marketMakerSyncedAt!: number | null;
 

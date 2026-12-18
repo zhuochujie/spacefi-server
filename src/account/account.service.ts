@@ -149,6 +149,13 @@ export class AccountService {
     return accountRepository.findOne({ where: { address } });
   }
 
+  findProfileAccount(address: string) {
+    return this.dataSource.getRepository(Account).createQueryBuilder('account')
+      .addSelect('account.isFrozen')
+      .where('account.address = :address', { address })
+      .getOne();
+  }
+
   async createAccount(address: string, refCode: string) {
     return await this.dataSource.transaction(async (manager) => {
       const accountRepository = manager.getRepository(Account);

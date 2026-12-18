@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
+  ParseBoolPipe,
   Get,
   Param,
   Query,
@@ -325,6 +327,17 @@ export class AdminController {
     @Body() dto: AdminTransferUserBalanceDto,
   ) {
     return this.adminService.transferUserBalance(accountId, dto);
+  }
+
+  @Put('users/:accountId/frozen')
+  @AdminAction('设置用户冻结状态')
+  setAccountFrozen(
+    @CurrentAccount() actor: AdminJwtAccount,
+    @Param('accountId', ParseIntPipe) id: number,
+    @Body('isFrozen', ParseBoolPipe) isFrozen: boolean,
+  ) {
+    if (actor.username !== 'admin') throw new ForbiddenException('ADMIN_REQUIRED');
+    return this.adminService.setAccountFrozen(id, isFrozen);
   }
 
   @Delete('users/:accountId')

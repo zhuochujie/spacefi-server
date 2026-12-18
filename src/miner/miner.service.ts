@@ -160,7 +160,10 @@ export class MinerService {
     });
   }
 
-  async submitNonce(nonce: string) {
+  async submitNonce(accountId: number, nonce: string) {
+    if (!(await this.dataSource.getRepository(MinerPurchaseSignature).existsBy({ accountId, nonce }))) {
+      throw new NotFoundException('NONCE_NOT_FOUND');
+    }
     return await this.minerQueue.add('mining-nonce', nonce, {
       jobId: `mining-nonce-${nonce}`,
     });

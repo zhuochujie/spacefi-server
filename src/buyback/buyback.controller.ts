@@ -4,6 +4,7 @@ import {
   type JwtAccount,
 } from 'src/common/decorators/current-account.decorator';
 import { BuybackService } from './buyback.service';
+import { ReadOnlyOperation } from 'src/auth/account-freeze.guard';
 import { BuybackAmountDto } from './dto/buyback-amount.dto';
 import { BuybackDepositDto } from './dto/buyback-deposit.dto';
 import { BuybackNonceDto } from './dto/buyback-nonce.dto';
@@ -70,6 +71,7 @@ export class BuybackController {
   }
 
   @Post('sell-quote')
+  @ReadOnlyOperation()
   sellQuote(
     @CurrentAccount() account: JwtAccount,
     @Body() dto: BuybackAmountDto,
@@ -86,6 +88,7 @@ export class BuybackController {
   }
 
   @Post('maker-buy-quote')
+  @ReadOnlyOperation()
   makerBuyQuote(
     @CurrentAccount() account: JwtAccount,
     @Body() dto: BuybackAmountDto,

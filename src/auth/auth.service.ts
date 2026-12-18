@@ -93,7 +93,7 @@ export class AuthService {
   }
 
   async getProfile(address: string) {
-    const account = await this.accountService.findOne(address);
+    const account = await this.accountService.findProfileAccount(address);
     if (!account) {
       throw new UnauthorizedException('UNAUTHORIZED');
     }
@@ -116,6 +116,7 @@ export class AuthService {
       contributionBalance: account.contributionBalance,
       canInvite,
       isMarketMaker: account.isMarketMaker,
+      isFrozen: account.isFrozen,
       marketMakerSyncedAt: account.marketMakerSyncedAt,
       createdAt: account.createdAt,
     };

@@ -6,6 +6,7 @@ import { AppController } from 'src/app.controller';
 import { AppService } from 'src/app.service';
 import { AuthModule } from 'src/auth/auth.module';
 import { AuthGuard } from 'src/auth/auth.guard';
+import { AccountFreezeGuard } from 'src/auth/account-freeze.guard';
 import { requiredEnv, requiredIntEnv } from 'src/common/env.util';
 import { ConfigModule } from 'src/config/config.module';
 import { DatabaseModule } from 'src/infrastructure/database.module';
@@ -51,6 +52,7 @@ import { DonationModule } from 'src/donation/donation.module';
       useClass: AuthGuard,
     },
     UserDataInitializerService,
+    { provide: APP_GUARD, useClass: AccountFreezeGuard },
   ],
 })
 export class UserApiModule {}

@@ -42,10 +42,9 @@ export class MinerController {
     return this.minerService.getMinerRewardStartAt();
   }
 
-  @Public()
   @Post('nonce')
-  submitNonce(@Body() submitNonceDto: SubmitNonceDto) {
-    return this.minerService.submitNonce(submitNonceDto.nonce);
+  submitNonce(@CurrentAccount() account: JwtAccount, @Body() dto: SubmitNonceDto) {
+    return this.minerService.submitNonce(account.sub, dto.nonce);
   }
 
   @Get('nonce/:nonce')
