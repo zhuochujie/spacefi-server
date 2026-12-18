@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
@@ -31,6 +32,7 @@ const calculateRewardPool = (total: bigint, rewardBp: number) =>
 
 @Injectable()
 export class DonationService {
+  private readonly logger = new Logger(DonationService.name);
   private readonly ticketCharacters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   private readonly wei = 10n ** 18n;
 
@@ -299,7 +301,7 @@ export class DonationService {
 
   async settleDueRound() {
     const config = await this.configService.getDonationConfig();
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         'donation_settlement',
       ]);
@@ -343,6 +345,7 @@ export class DonationService {
       const balanceBefore = winner.balance;
       const pendingBefore = state.pendingBurnSpace;
       winner.balance = (BigInt(winner.balance) + reward).toString();
+      winner.isFrozen = true;
       state.pendingBurnSpace = (
         BigInt(state.pendingBurnSpace) + burn
       ).toString();
@@ -376,8 +379,14 @@ export class DonationService {
         createdAt: now,
       });
       await this.createRound(manager, config, round.scheduledAt, now);
-      return { status: 'settled', round: this.serializeRound(round) };
+      return { status: 'settled', round: this.serializeRound(round), winnerAccountId: winner.id };
     });
+    if (result.status === 'settled') {
+      this.logger.log(
+        `捐献回馈已入账并冻结账号 round=${result.round.roundNo} accountId=${result.winnerAccountId} ticket=${result.round.selectedTicketNumber}`,
+      );
+    }
+    return result;
   }
 
   async getAdminOverview() {
