@@ -91,7 +91,7 @@ INSERT INTO config (key, value, "desc", is_admin_editable) VALUES
   ('DONATION_TICKET_PRICE_WEI', '10000000000000000000', '每份捐赠凭证价格，SPACE wei，默认10 SPACE', true),
   ('DONATION_MIN_TICKET_COUNT', '5', '回馈结算最低凭证数量，默认5', true),
   ('DONATION_MIN_PARTICIPANT_COUNT', '2', '回馈结算最低参与人数，默认2', true),
-  ('DONATION_INTERVAL_SECONDS', '14400', '捐赠回馈检查周期秒数，默认4小时', true),
+  ('DONATION_INTERVAL_SECONDS', '28800', '捐赠回馈检查周期秒数，默认8小时，北京时间04:00、12:00、20:00', true),
   ('DONATION_REWARD_BP', '5000', '捐赠总额用于回馈的比例，默认50%', true),
   ('DONATION_CONTRIBUTION_PER_SPACE_WEI', '500000000000000000', '每捐赠1 SPACE获得的贡献值，贡献值wei，默认0.5', true),
   ('DONATION_MARKET_MAKER_CONTRIBUTION_PRICE_WEI', '20000000000000000000000', '兑换永久做市商申请资格所需贡献值，默认20000', true)

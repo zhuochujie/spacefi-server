@@ -741,8 +741,8 @@ export class ConfigService {
       },
       {
         key: ConfigService.DONATION_INTERVAL_SECONDS_KEY,
-        value: '14400',
-        desc: '捐赠回馈检查周期秒数，默认4小时',
+        value: '28800',
+        desc: '捐赠回馈检查周期秒数，默认8小时，北京时间04:00、12:00、20:00',
         isAdminEditable: true,
       },
       {

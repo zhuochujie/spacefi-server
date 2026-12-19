@@ -26,6 +26,7 @@ import { DonationTicket } from './entities/donation-ticket.entity';
 import { MarketMakerContributionQualification } from './entities/market-maker-contribution-qualification.entity';
 import { MarketMakerWhitelist } from 'src/account/entities/market-maker-whitelist.entity';
 import type { DonationTicketPageQueryDto } from './dto/donation-page-query.dto';
+import { nextDonationSettlementAt } from './donation-schedule.util';
 
 const calculateRewardPool = (total: bigint, rewardBp: number) =>
   (total * BigInt(rewardBp)) / 10_000n;
@@ -519,9 +520,7 @@ export class DonationService {
     startAt: number,
     now: number,
   ) {
-    const scheduledAt =
-      Math.floor(startAt / config.intervalSeconds) * config.intervalSeconds +
-      config.intervalSeconds;
+    const scheduledAt = nextDonationSettlementAt(startAt, config.intervalSeconds);
     return manager.getRepository(DonationRound).save({
       roundNo: `D${startAt}`,
       status: DonationRoundStatus.Open,
