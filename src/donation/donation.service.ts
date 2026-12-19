@@ -26,7 +26,7 @@ import { DonationTicket } from './entities/donation-ticket.entity';
 import { MarketMakerContributionQualification } from './entities/market-maker-contribution-qualification.entity';
 import { MarketMakerWhitelist } from 'src/account/entities/market-maker-whitelist.entity';
 import type { DonationTicketPageQueryDto } from './dto/donation-page-query.dto';
-import { nextDonationSettlementAt } from './donation-schedule.util';
+import { donationPurchaseError, nextDonationSettlementAt } from './donation-schedule.util';
 
 const calculateRewardPool = (total: bigint, rewardBp: number) =>
   (total * BigInt(rewardBp)) / 10_000n;
@@ -89,9 +89,8 @@ export class DonationService {
     if (!config.enabled) throw new ForbiddenException('DONATION_DISABLED');
     return this.dataSource.transaction(async (manager) => {
       const round = await this.getOrCreateOpenRound(manager, config);
-      const now = Math.floor(Date.now() / 1000);
-      if (now >= round.scheduledAt)
-        throw new ConflictException('DONATION_ROUND_AWAITING_SETTLEMENT');
+      const earlyError = donationPurchaseError(Math.floor(Date.now() / 1000), round.scheduledAt);
+      if (earlyError) throw new ConflictException(earlyError);
       const account = await manager.getRepository(Account).findOne({
         where: { id: accountId },
         lock: { mode: 'pessimistic_write' },
@@ -103,6 +102,10 @@ export class DonationService {
       const hadTicket = await manager.getRepository(DonationTicket).exists({
         where: { roundId: round.id, accountId },
       });
+      // Recheck after obtaining the account lock, before any debit or ticket creation.
+      const now = Math.floor(Date.now() / 1000);
+      const purchaseError = donationPurchaseError(now, round.scheduledAt);
+      if (purchaseError) throw new ConflictException(purchaseError);
       const tickets = Array.from({ length: quantity }, () =>
         manager.getRepository(DonationTicket).create({
           roundId: round.id,
