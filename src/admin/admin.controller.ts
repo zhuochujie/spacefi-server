@@ -327,6 +327,11 @@ export class AdminController {
     return this.adminService.getUserBalanceLogs(accountId, query);
   }
 
+  @Get('users/:accountId/contribution-logs')
+  getUserContributionLogs(@Param('accountId', ParseIntPipe) id: number, @Query() query: AdminPageQueryDto) {
+    return this.donationService.getContributionLogs(id, query.page, query.pageSize);
+  }
+
   @Post('users/:accountId/system-reward')
   @AdminAction('增加系统奖励')
   addUserSystemReward(

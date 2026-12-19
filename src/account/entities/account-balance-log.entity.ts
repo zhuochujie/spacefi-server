@@ -22,6 +22,8 @@ export enum AccountBalanceLogType {
   AdminTransferIn = 'admin_transfer_in',
   Donation = 'donation',
   DonationReward = 'donation_reward',
+  DonationRefund = 'donation_refund',
+  DonationRewardReversal = 'donation_reward_reversal',
 }
 
 export enum AccountBalanceLogToken {

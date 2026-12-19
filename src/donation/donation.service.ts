@@ -208,6 +208,16 @@ export class DonationService {
     return { list, total, page, pageSize };
   }
 
+  async getContributionLogs(accountId: number, page: number, pageSize: number) {
+    const [list, total] = await this.dataSource.getRepository(ContributionLog).findAndCount({
+      where: { accountId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+    return { list, total, page, pageSize };
+  }
+
   getHistory(page: number, pageSize: number) {
     return this.getRounds(page, pageSize, {}, true);
   }

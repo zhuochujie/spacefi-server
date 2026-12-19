@@ -42,6 +42,11 @@ export class DonationController {
     return this.service.getHistory(query.page, query.pageSize);
   }
 
+  @Get('contribution-logs')
+  contributionLogs(@CurrentAccount() account: JwtAccount, @Query() query: DonationPageQueryDto) {
+    return this.service.getContributionLogs(account.sub, query.page, query.pageSize);
+  }
+
   @Post('market-maker-qualification')
   qualification(@CurrentAccount() account: JwtAccount) {
     return this.service.purchaseMarketMakerQualification(account.sub);
