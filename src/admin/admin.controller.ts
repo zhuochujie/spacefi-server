@@ -49,6 +49,7 @@ import { AdminBuybackPoolTransferDto } from 'src/buyback/dto/admin-buyback-pool-
 import { AdminBuybackPoolToAccountDto } from 'src/buyback/dto/admin-buyback-pool-to-account.dto';
 import { MinerRewardDistributionService } from 'src/miner/miner-reward-distribution.service';
 import { DonationService } from 'src/donation/donation.service';
+import { AdminDonationRoundsDto } from './dto/admin-donation-rounds.dto';
 
 @Admin()
 @Controller('admin')
@@ -164,6 +165,21 @@ export class AdminController {
   @Get('donation/overview')
   getDonationOverview() {
     return this.donationService.getAdminOverview();
+  }
+
+  @Get('donation/rounds')
+  getDonationRounds(@Query() query: AdminDonationRoundsDto) {
+    return this.donationService.getRounds(query.page, query.pageSize, query);
+  }
+
+  @Get('donation/rounds/:id')
+  getDonationRoundAudit(@Param('id', ParseIntPipe) id: number) {
+    return this.donationService.getRoundAudit(id);
+  }
+
+  @Get('donation/rounds/:id/participants')
+  getDonationParticipants(@Param('id', ParseIntPipe) id: number, @Query() query: AdminPageQueryDto) {
+    return this.donationService.getRoundParticipants(id, query.page, query.pageSize);
   }
 
   @Post('donation/settle')

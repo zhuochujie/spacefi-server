@@ -208,12 +208,19 @@ export class DonationService {
     return { list, total, page, pageSize };
   }
 
-  async getHistory(page: number, pageSize: number) {
+  getHistory(page: number, pageSize: number) {
+    return this.getRounds(page, pageSize, {}, true);
+  }
+
+  async getRounds(page: number, pageSize: number, filters: { roundNo?: string; address?: string }, settledOnly = false) {
+    const owner = filters?.address ? await this.dataSource.getRepository(Account)
+      .findOne({ where: { address: filters.address }, select: { id: true } }) : null;
+    if (filters?.address && !owner) return { list: [], total: 0, page, pageSize };
     const [list, total] = await this.dataSource
       .getRepository(DonationRound)
       .findAndCount({
-        where: { status: DonationRoundStatus.Settled },
-        order: { settledAt: 'DESC', id: 'DESC' },
+        where: { ...(settledOnly && { status: DonationRoundStatus.Settled }), ...(filters.roundNo && { roundNo: filters.roundNo }), ...(owner && { selectedAccountId: owner.id }) },
+        order: settledOnly ? { settledAt: 'DESC', id: 'DESC' } : { id: 'DESC' },
         skip: (page - 1) * pageSize,
         take: pageSize,
       });
@@ -389,16 +396,78 @@ export class DonationService {
     return result;
   }
 
+  async getRoundAudit(id: number) {
+    const [audit] = await this.dataSource.query(`
+      SELECT r.round_no AS "roundNo", r.status, r.total_space_amount::text AS "totalSpaceAmount",
+             r.reward_amount::text AS "rewardAmount", r.burn_amount::text AS "burnAmount",
+             r.start_at AS "startAt", r.scheduled_at AS "scheduledAt", r.settled_at AS "settledAt",
+             r.ticket_count AS "ticketCount", r.participant_count AS "participantCount",
+             r.min_ticket_count AS "minTicketCount", r.min_participant_count AS "minParticipantCount",
+             r.interval_seconds AS "intervalSeconds", r.reward_bp AS "rewardBp", r.ticket_price::text AS "ticketPrice",
+             a.address, r.selected_ticket_number AS "ticketNumber",
+             r.random_value AS "randomValue", r.selected_index + 1 AS position,
+             s.tickets, s.people, s.held,
+             round(100.0 * s.held / nullif(s.tickets, 0), 4)::text AS "sharePct",
+             s.tickets = r.ticket_count AND s.people = r.participant_count AS "countsMatch",
+             coalesce(p.id = r.selected_ticket_id AND p.account_id = r.selected_account_id
+               AND p.ticket_number = r.selected_ticket_number, false) AS "ticketMatches",
+             floor(r.random_value::double precision * r.ticket_count) = r.selected_index AS "indexMatches"
+      FROM donation_round r LEFT JOIN account a ON a.id = r.selected_account_id
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS tickets, count(distinct t.account_id)::int AS people,
+               (count(*) FILTER (WHERE t.account_id = r.selected_account_id))::int AS held
+        FROM donation_ticket t WHERE t.round_id = r.id
+      ) s
+      LEFT JOIN LATERAL (
+        SELECT t.id, t.account_id, t.ticket_number FROM donation_ticket t WHERE t.round_id = r.id
+        ORDER BY t.id OFFSET r.selected_index LIMIT 1
+      ) p ON r.status = 'settled' WHERE r.id = $1
+    `, [id]);
+    if (!audit) throw new NotFoundException('DONATION_ROUND_NOT_FOUND');
+    return {
+      ...audit,
+      rewardPoolAmount: audit.status === DonationRoundStatus.Settled
+        ? audit.rewardAmount
+        : calculateRewardPool(BigInt(audit.totalSpaceAmount), audit.rewardBp).toString(),
+    };
+  }
+
+  async getRoundParticipants(id: number, page: number, pageSize: number) {
+    return this.dataSource.transaction('REPEATABLE READ', async manager => {
+      const round = await manager.getRepository(DonationRound).findOneBy({ id });
+      if (!round) throw new NotFoundException('DONATION_ROUND_NOT_FOUND');
+      const [summary] = await manager.query(
+        'SELECT count(DISTINCT account_id)::int AS total FROM donation_ticket WHERE round_id = $1', [id],
+      );
+      const list = await manager.query(`
+        SELECT t.account_id AS "accountId", a.address, count(*)::int AS "ticketCount",
+               sum(t.price)::text AS "donated", bool_or(t.id = $2::integer) IS TRUE AS "isWinner"
+        FROM donation_ticket t JOIN account a ON a.id = t.account_id
+        WHERE t.round_id = $1 GROUP BY t.account_id, a.address
+        ORDER BY count(*) DESC, t.account_id ASC LIMIT $3 OFFSET $4
+      `, [id, round.selectedTicketId, pageSize, (page - 1) * pageSize]);
+      return { list, total: summary.total, page, pageSize };
+    });
+  }
+
   async getAdminOverview() {
     const config = await this.configService.getDonationConfig();
-    return this.dataSource.transaction(async (manager) => {
-      const round = await this.getOrCreateOpenRound(manager, config);
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const round = await manager.getRepository(DonationRound).findOne({
+        where: { status: In([DonationRoundStatus.Open, DonationRoundStatus.WaitingMinimum]) },
+        order: { id: 'DESC' },
+      });
+      const [totals] = await manager.query(`
+        SELECT coalesce(sum(total_space_amount), 0)::text AS donated,
+               coalesce(sum(reward_amount) FILTER (WHERE status = 'settled'), 0)::text AS paid
+        FROM donation_round
+      `);
       const state = await manager
         .getRepository(DonationState)
         .findOneBy({ id: 1 });
       return {
-        round: this.serializeRound(round),
-        state,
+        round: round ? { ...this.serializeRound(round), intervalSeconds: round.intervalSeconds, rewardBp: round.rewardBp } : null,
+        totals, state,
         config: {
           ...config,
           ticketPrice: config.ticketPrice.toString(),
