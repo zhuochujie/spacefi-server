@@ -222,6 +222,26 @@ export class DonationService {
     return { list, total, page, pageSize };
   }
 
+  async getRoundResult(id: number) {
+    const round = await this.dataSource.getRepository(DonationRound).findOneBy({ id });
+    if (!round) return null;
+    const settled = round.status === DonationRoundStatus.Settled;
+    const winner = settled && round.selectedAccountId !== null
+      ? await this.dataSource.getRepository(Account).findOne({
+          where: { id: round.selectedAccountId },
+          select: { address: true },
+        })
+      : null;
+    return {
+      id: round.id,
+      status: round.status,
+      scheduledAt: round.scheduledAt,
+      selectedTicketNumber: settled ? round.selectedTicketNumber : null,
+      selectedAddress: winner?.address ?? null,
+      rewardAmount: settled ? round.rewardAmount : null,
+    };
+  }
+
   getHistory(page: number, pageSize: number) {
     return this.getRounds(page, pageSize, {}, true);
   }

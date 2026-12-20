@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import {
   CurrentAccount,
   type JwtAccount,
@@ -40,6 +40,11 @@ export class DonationController {
   @Get('history')
   history(@Query() query: DonationPageQueryDto) {
     return this.service.getHistory(query.page, query.pageSize);
+  }
+
+  @Get('rounds/:id/result')
+  roundResult(@Param('id', ParseIntPipe) id: number) {
+    return this.service.getRoundResult(id);
   }
 
   @Get('contribution-logs')
