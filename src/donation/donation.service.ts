@@ -14,17 +14,15 @@ import {
 } from 'src/account/entities/account-balance-log.entity';
 import { ConfigService } from 'src/config/config.service';
 import {
-  ContributionLogType,
   DonationBurnLogType,
   DonationRoundStatus,
 } from './donation.enums';
-import { ContributionLog } from './entities/contribution-log.entity';
 import { DonationBurnLog } from './entities/donation-burn-log.entity';
 import { DonationRound } from './entities/donation-round.entity';
 import { DonationState } from './entities/donation-state.entity';
 import { DonationTicket } from './entities/donation-ticket.entity';
-import { MarketMakerContributionQualification } from './entities/market-maker-contribution-qualification.entity';
-import { MarketMakerWhitelist } from 'src/account/entities/market-maker-whitelist.entity';
+import { ContributionService } from 'src/ecosystem/contribution.service';
+import { ContributionLogType } from 'src/ecosystem/contribution.enums';
 import type { DonationTicketPageQueryDto } from './dto/donation-page-query.dto';
 import { donationPurchaseError, nextDonationSettlementAt } from './donation-schedule.util';
 
@@ -40,6 +38,7 @@ export class DonationService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
+    private readonly contributionService: ContributionService,
   ) {}
 
   async initializeDefaults() {
@@ -56,30 +55,11 @@ export class DonationService {
         where: { id: accountId },
       });
       if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
-      const qualification = await manager
-        .getRepository(MarketMakerContributionQualification)
-        .exists({ where: { accountId } });
-      const eligibility =
-        await this.configService.getMarketMakerEligibilityConfig();
-      const canApplyMarketMaker =
-        qualification ||
-        account.nodeLevel === eligibility.nodeLevel ||
-        Math.max(account.vipLevel, account.manualVipLevel) >=
-          eligibility.vipLevel ||
-        (await manager
-          .getRepository(MarketMakerWhitelist)
-          .exists({ where: { accountId } }));
       return {
         enabled: config.enabled,
         round: this.serializeRound(round),
         balance: account.balance,
-        contributionBalance: account.contributionBalance,
         contributionPerSpace: config.contributionPerSpace.toString(),
-        marketMakerContributionPrice:
-          config.marketMakerContributionPrice.toString(),
-        hasMarketMakerQualification: qualification,
-        canApplyMarketMaker,
-        isMarketMaker: account.isMarketMaker,
       };
     });
   }
@@ -116,13 +96,9 @@ export class DonationService {
         }),
       );
       const balanceBefore = account.balance;
-      const contributionBefore = account.contributionBalance;
       const contributionAmount =
         (totalAmount * config.contributionPerSpace) / this.wei;
       account.balance = (BigInt(account.balance) - totalAmount).toString();
-      account.contributionBalance = (
-        BigInt(account.contributionBalance) + contributionAmount
-      ).toString();
       round.ticketCount += quantity;
       if (!hadTicket) round.participantCount += 1;
       round.totalSpaceAmount = (
@@ -143,22 +119,17 @@ export class DonationService {
         balanceAfter: account.balance,
         createdAt: now,
       });
-      await manager.getRepository(ContributionLog).save({
-        accountId,
+      const contributionBalance = await this.contributionService.grantGamePoints(manager, accountId, contributionAmount, {
         type: ContributionLogType.DonationTicketPurchase,
-        amount: contributionAmount.toString(),
-        balanceBefore: contributionBefore,
-        balanceAfter: account.contributionBalance,
         referenceType: 'donation_round',
         referenceId: round.id,
-        createdAt: now,
-      });
+      }, now);
       return {
         round: this.serializeRound(round),
         tickets: savedTickets.map((ticket) => ticket.ticketNumber),
         balance: account.balance,
         contributionAmount: contributionAmount.toString(),
-        contributionBalance: account.contributionBalance,
+        contributionBalance,
       };
     });
   }
@@ -212,15 +183,6 @@ export class DonationService {
     return { list, total, page, pageSize };
   }
 
-  async getContributionLogs(accountId: number, page: number, pageSize: number) {
-    const [list, total] = await this.dataSource.getRepository(ContributionLog).findAndCount({
-      where: { accountId },
-      order: { createdAt: 'DESC', id: 'DESC' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    });
-    return { list, total, page, pageSize };
-  }
 
   async getRoundResult(id: number) {
     const round = await this.dataSource.getRepository(DonationRound).findOneBy({ id });
@@ -283,62 +245,6 @@ export class DonationService {
     };
   }
 
-  async purchaseMarketMakerQualification(accountId: number) {
-    const config = await this.configService.getDonationConfig();
-    if (!config.enabled) throw new ForbiddenException('DONATION_DISABLED');
-    return this.dataSource.transaction(async (manager) => {
-      const account = await manager.getRepository(Account).findOne({
-        where: { id: accountId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
-      if (account.isMarketMaker)
-        throw new ConflictException('MARKET_MAKER_ALREADY_QUALIFIED');
-      const eligibility =
-        await this.configService.getMarketMakerEligibilityConfig();
-      const alreadyEligible =
-        account.nodeLevel === eligibility.nodeLevel ||
-        Math.max(account.vipLevel, account.manualVipLevel) >=
-          eligibility.vipLevel ||
-        (await manager
-          .getRepository(MarketMakerWhitelist)
-          .exists({ where: { accountId } }));
-      if (alreadyEligible)
-        throw new ConflictException('MARKET_MAKER_ALREADY_QUALIFIED');
-      const repository = manager.getRepository(
-        MarketMakerContributionQualification,
-      );
-      if (await repository.exists({ where: { accountId } }))
-        throw new ConflictException('MARKET_MAKER_ALREADY_QUALIFIED');
-      const price = config.marketMakerContributionPrice;
-      if (BigInt(account.contributionBalance) < price)
-        throw new ConflictException('INSUFFICIENT_CONTRIBUTION');
-      const before = account.contributionBalance;
-      account.contributionBalance = (
-        BigInt(account.contributionBalance) - price
-      ).toString();
-      await manager.save(account);
-      const qualification = await repository.save({
-        accountId,
-        contributionPrice: price.toString(),
-        createdAt: Math.floor(Date.now() / 1000),
-      });
-      await manager.getRepository(ContributionLog).save({
-        accountId,
-        type: ContributionLogType.MarketMakerQualificationPurchase,
-        amount: (-price).toString(),
-        balanceBefore: before,
-        balanceAfter: account.contributionBalance,
-        referenceType: 'market_maker_qualification',
-        referenceId: qualification.id,
-        createdAt: qualification.createdAt,
-      });
-      return {
-        qualification,
-        contributionBalance: account.contributionBalance,
-      };
-    });
-  }
 
   async settleDueRound() {
     const config = await this.configService.getDonationConfig();
@@ -506,8 +412,6 @@ export class DonationService {
           ...config,
           ticketPrice: config.ticketPrice.toString(),
           contributionPerSpace: config.contributionPerSpace.toString(),
-          marketMakerContributionPrice:
-            config.marketMakerContributionPrice.toString(),
         },
       };
     });

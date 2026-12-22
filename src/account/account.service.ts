@@ -33,8 +33,7 @@ import { DividendRuleCategory } from 'src/config/entities/dividend-rule.entity';
 import { AccountMiner } from 'src/miner/entities/account-miner.entity';
 import { FreeMiner } from 'src/miner/entities/free-miner.entity';
 import { DividendLevelStat } from './entities/dividend-level-stat.entity';
-import { MarketMakerWhitelist } from './entities/market-maker-whitelist.entity';
-import { MarketMakerContributionQualification } from 'src/donation/entities/market-maker-contribution-qualification.entity';
+import { EcosystemService } from 'src/ecosystem/ecosystem.service';
 
 type DividendDistributionStat = {
   recipientCount: number;
@@ -95,6 +94,7 @@ export class AccountService {
     private readonly dataSource: DataSource,
     private readonly web3Service: Web3Service,
     private readonly configService: ConfigService,
+    private readonly ecosystemService: EcosystemService,
   ) {}
 
   async initializeDefaults() {
@@ -283,7 +283,7 @@ export class AccountService {
     }
     if (account.nodeLevel < nodeLevel) {
       account.nodeLevel = nodeLevel;
-      await accountRepository.save(account);
+      await accountRepository.update(account.id, { nodeLevel });
     }
     return account.nodeLevel;
   }
@@ -297,24 +297,8 @@ export class AccountService {
       this.logger.warn('账户不存在');
       throw new NotFoundException('ACCOUNT_NOT_FOUND');
     }
-    const isWhitelisted = await this.dataSource
-      .getRepository(MarketMakerWhitelist)
-      .exists({ where: { accountId } });
-    const hasContributionQualification = await this.dataSource
-      .getRepository(MarketMakerContributionQualification)
-      .exists({ where: { accountId } });
-    const effectiveVipLevel = Math.max(
-      account.vipLevel,
-      account.manualVipLevel,
-    );
-    const eligibilityConfig =
-      await this.configService.getMarketMakerEligibilityConfig();
-    const eligible =
-      account.nodeLevel === eligibilityConfig.nodeLevel ||
-      effectiveVipLevel >= eligibilityConfig.vipLevel ||
-      isWhitelisted ||
-      hasContributionQualification;
-    if (!eligible) {
+    const { canApplyMarketMaker } = await this.ecosystemService.getMarketMakerEligibility(account);
+    if (!canApplyMarketMaker) {
       this.logger.warn('不满足做市商申请条件');
       throw new ForbiddenException('MARKET_MAKER_REQUIREMENTS_NOT_MET');
     }
@@ -347,7 +331,10 @@ export class AccountService {
 
     account.isMarketMaker = isMarketMaker;
     account.marketMakerSyncedAt = Math.floor(Date.now() / 1000);
-    await accountRepository.save(account);
+    await accountRepository.update(account.id, {
+      isMarketMaker: account.isMarketMaker,
+      marketMakerSyncedAt: account.marketMakerSyncedAt,
+    });
 
     return {
       isMarketMaker: account.isMarketMaker,

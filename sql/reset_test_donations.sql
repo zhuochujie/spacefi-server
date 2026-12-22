@@ -2,7 +2,8 @@
 -- Prerequisites:
 -- 1. Back up the business database. Set DONATION_ENABLED=0; finish all requests,
 --    stop user-api, admin-api and worker (and any other database writers).
--- 2. Confirm the current round is empty. Confirm no contribution-based maker
+-- 2. Unfinished rounds may contain tickets, but must not have issued rewards
+--    or recorded burn allocations. Confirm no contribution-based maker
 --    qualifications have been used on-chain (including outstanding signatures).
 -- 3. Run add_donation_reversal_log_types.sql separately and let it COMMIT.
 -- 4. Run this file with psql -X -v ON_ERROR_STOP=1 -f ... (not --single-transaction).
@@ -29,16 +30,24 @@ BEGIN
         SELECT 1 FROM donation_round r
         WHERE r.status NOT IN ('open', 'waiting_minimum', 'settled')
            OR (r.status <> 'settled' AND (
-               r.ticket_count <> 0 OR r.participant_count <> 0
-               OR r.total_space_amount <> 0 OR r.reward_amount <> 0 OR r.burn_amount <> 0
-               OR EXISTS (SELECT 1 FROM donation_ticket WHERE round_id = r.id)
+               r.reward_amount <> 0 OR r.burn_amount <> 0
+               OR r.settled_at IS NOT NULL
+               OR r.selected_ticket_id IS NOT NULL
+               OR r.selected_ticket_number IS NOT NULL
+               OR r.selected_account_id IS NOT NULL
+               OR r.random_value IS NOT NULL
+               OR r.selected_index IS NOT NULL
+               OR EXISTS (SELECT 1 FROM donation_burn_log WHERE round_id = r.id)
            ))
     ) THEN
-        RAISE EXCEPTION 'Nonempty unfinished round or unexpected round status';
+        RAISE EXCEPTION 'Unfinished round has settlement records or unexpected round status';
     END IF;
     IF EXISTS (SELECT 1 FROM account_balance_log WHERE type::text IN ('donation_refund', 'donation_reward_reversal'))
        OR EXISTS (SELECT 1 FROM contribution_log WHERE type IN ('donation_contribution_reversal', 'qualification_refund')) THEN
         RAISE EXCEPTION 'Existing reversal records; manual review required';
+    END IF;
+    IF EXISTS (SELECT 1 FROM contribution_log WHERE type IN ('contribution_transfer_out', 'contribution_transfer_in')) THEN
+        RAISE EXCEPTION 'Contribution transfers exist; reconcile transfers before resetting test donations';
     END IF;
     IF EXISTS (
         SELECT 1 FROM account_balance_log

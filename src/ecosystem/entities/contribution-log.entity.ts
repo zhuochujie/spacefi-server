@@ -1,5 +1,5 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import { ContributionLogType } from '../donation.enums';
+import { ContributionLogType } from '../contribution.enums';
 
 @Entity()
 @Index(['accountId', 'createdAt'])

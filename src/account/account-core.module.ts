@@ -8,6 +8,7 @@ import { AccountRelation } from './entities/account-relation.entity';
 import { AccountWithdrawSignature } from './entities/account-withdraw-signature.entity';
 import { Account } from './entities/account.entity';
 import { DividendLevelStat } from './entities/dividend-level-stat.entity';
+import { EcosystemCoreModule } from 'src/ecosystem/ecosystem-core.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { DividendLevelStat } from './entities/dividend-level-stat.entity';
     ]),
     Web3Module,
     ConfigModule,
+    EcosystemCoreModule,
   ],
   providers: [AccountService],
   exports: [AccountService],

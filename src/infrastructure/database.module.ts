@@ -29,8 +29,8 @@ import { DonationRound } from 'src/donation/entities/donation-round.entity';
 import { DonationTicket } from 'src/donation/entities/donation-ticket.entity';
 import { DonationState } from 'src/donation/entities/donation-state.entity';
 import { DonationBurnLog } from 'src/donation/entities/donation-burn-log.entity';
-import { ContributionLog } from 'src/donation/entities/contribution-log.entity';
-import { MarketMakerContributionQualification } from 'src/donation/entities/market-maker-contribution-qualification.entity';
+import { ContributionLog } from 'src/ecosystem/entities/contribution-log.entity';
+import { MarketMakerContributionQualification } from 'src/ecosystem/entities/market-maker-contribution-qualification.entity';
 
 const entities = [
   Account,

@@ -49,6 +49,8 @@ import { AdminBuybackPoolTransferDto } from 'src/buyback/dto/admin-buyback-pool-
 import { AdminBuybackPoolToAccountDto } from 'src/buyback/dto/admin-buyback-pool-to-account.dto';
 import { MinerRewardDistributionService } from 'src/miner/miner-reward-distribution.service';
 import { DonationService } from 'src/donation/donation.service';
+import { ContributionService } from 'src/ecosystem/contribution.service';
+import { ConfigService } from 'src/config/config.service';
 import { AdminDonationRoundsDto } from './dto/admin-donation-rounds.dto';
 
 @Admin()
@@ -61,6 +63,8 @@ export class AdminController {
     private readonly buybackService: BuybackService,
     private readonly rewardDistributionService: MinerRewardDistributionService,
     private readonly donationService: DonationService,
+    private readonly contributionService: ContributionService,
+    private readonly configService: ConfigService,
   ) {}
 
   @Get('profile')
@@ -163,8 +167,13 @@ export class AdminController {
   }
 
   @Get('donation/overview')
-  getDonationOverview() {
-    return this.donationService.getAdminOverview();
+  async getDonationOverview() {
+    const [overview, qualification] = await Promise.all([
+      this.donationService.getAdminOverview(),
+      this.configService.getEcosystemQualificationConfig(),
+    ]);
+    // Compatibility with the existing admin configuration summary.
+    return { ...overview, config: { ...overview.config, marketMakerContributionPrice: qualification.marketMakerContributionPrice.toString() } };
   }
 
   @Get('donation/rounds')
@@ -329,7 +338,7 @@ export class AdminController {
 
   @Get('users/:accountId/contribution-logs')
   getUserContributionLogs(@Param('accountId', ParseIntPipe) id: number, @Query() query: AdminPageQueryDto) {
-    return this.donationService.getContributionLogs(id, query.page, query.pageSize);
+    return this.contributionService.getContributionLogs(id, query.page, query.pageSize);
   }
 
   @Post('users/:accountId/system-reward')

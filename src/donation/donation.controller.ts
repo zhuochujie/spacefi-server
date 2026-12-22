@@ -1,10 +1,19 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   CurrentAccount,
   type JwtAccount,
 } from 'src/common/decorators/current-account.decorator';
 import { DonationService } from './donation.service';
 import { AllowWhenFrozen } from '../auth/account-freeze.guard';
+import { MaintenanceBlocked } from 'src/maintenance/maintenance-blocked.decorator';
 import { PurchaseDonationTicketsDto } from './dto/purchase-donation-tickets.dto';
 import {
   DonationPageQueryDto,
@@ -22,6 +31,7 @@ export class DonationController {
 
   @Post('tickets')
   @AllowWhenFrozen()
+  @MaintenanceBlocked()
   purchase(
     @CurrentAccount() account: JwtAccount,
     @Body() dto: PurchaseDonationTicketsDto,
@@ -45,15 +55,5 @@ export class DonationController {
   @Get('rounds/:id/result')
   roundResult(@Param('id', ParseIntPipe) id: number) {
     return this.service.getRoundResult(id);
-  }
-
-  @Get('contribution-logs')
-  contributionLogs(@CurrentAccount() account: JwtAccount, @Query() query: DonationPageQueryDto) {
-    return this.service.getContributionLogs(account.sub, query.page, query.pageSize);
-  }
-
-  @Post('market-maker-qualification')
-  qualification(@CurrentAccount() account: JwtAccount) {
-    return this.service.purchaseMarketMakerQualification(account.sub);
   }
 }

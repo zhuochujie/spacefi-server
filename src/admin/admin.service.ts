@@ -165,7 +165,10 @@ export class AdminService {
       account.nodeLevel = dto.nodeLevel;
     }
 
-    await accountRepository.save(account);
+    await accountRepository.update(accountId, {
+      ...(dto.manualVipLevel !== undefined && { manualVipLevel: dto.manualVipLevel }),
+      ...(dto.nodeLevel !== undefined && { nodeLevel: dto.nodeLevel }),
+    });
 
     return {
       id: account.id,

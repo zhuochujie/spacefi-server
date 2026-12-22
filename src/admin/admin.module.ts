@@ -6,6 +6,8 @@ import { AdminService } from './admin.service';
 import { BuybackCoreModule } from 'src/buyback/buyback-core.module';
 import { MinerRewardDistributionModule } from 'src/miner/miner-reward-distribution.module';
 import { DonationCoreModule } from 'src/donation/donation-core.module';
+import { EcosystemCoreModule } from 'src/ecosystem/ecosystem-core.module';
+import { ConfigModule } from 'src/config/config.module';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { DonationCoreModule } from 'src/donation/donation-core.module';
     BuybackCoreModule,
     MinerRewardDistributionModule,
     DonationCoreModule,
+    EcosystemCoreModule,
+    ConfigModule,
   ],
   controllers: [AdminController],
   providers: [AdminService],

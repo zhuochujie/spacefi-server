@@ -399,7 +399,6 @@ export class ConfigService {
       ConfigService.DONATION_INTERVAL_SECONDS_KEY,
       ConfigService.DONATION_REWARD_BP_KEY,
       ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
-      ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
     ];
     const values = await this.getConfigMap(keys);
     return {
@@ -432,6 +431,20 @@ export class ConfigService {
       contributionPerSpace: this.parsePositiveBigInt(
         ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY,
         values.get(ConfigService.DONATION_CONTRIBUTION_PER_SPACE_KEY),
+      ),
+    };
+  }
+
+  async getEcosystemQualificationConfig() {
+    // Keep the existing keys so deployment does not change stored settings.
+    const values = await this.getConfigMap([
+      ConfigService.DONATION_ENABLED_KEY,
+      ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,
+    ]);
+    return {
+      enabled: this.parseBooleanLike(
+        ConfigService.DONATION_ENABLED_KEY,
+        values.get(ConfigService.DONATION_ENABLED_KEY),
       ),
       marketMakerContributionPrice: this.parsePositiveBigInt(
         ConfigService.DONATION_MARKET_MAKER_PRICE_KEY,

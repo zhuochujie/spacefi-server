@@ -20,6 +20,7 @@ import { TestModule } from 'src/test/test.module';
 import { Web3Module } from 'src/web3/web3.module';
 import { UserDataInitializerService } from './user-data-initializer.service';
 import { DonationModule } from 'src/donation/donation.module';
+import { EcosystemModule } from 'src/ecosystem/ecosystem.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { DonationModule } from 'src/donation/donation.module';
     ConfigModule,
     NoticeModule,
     DonationModule,
+    EcosystemModule,
     // TestModule,
   ],
   controllers: [AppController],
