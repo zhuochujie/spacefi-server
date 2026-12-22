@@ -292,7 +292,6 @@ export class DonationService {
       const balanceBefore = winner.balance;
       const pendingBefore = state.pendingBurnSpace;
       winner.balance = (BigInt(winner.balance) + reward).toString();
-      winner.isFrozen = true;
       state.pendingBurnSpace = (
         BigInt(state.pendingBurnSpace) + burn
       ).toString();
@@ -330,7 +329,7 @@ export class DonationService {
     });
     if (result.status === 'settled') {
       this.logger.log(
-        `捐献回馈已入账并冻结账号 round=${result.round.roundNo} accountId=${result.winnerAccountId} ticket=${result.round.selectedTicketNumber}`,
+        `捐献回馈已入账 round=${result.round.roundNo} accountId=${result.winnerAccountId} ticket=${result.round.selectedTicketNumber}`,
       );
     }
     return result;
