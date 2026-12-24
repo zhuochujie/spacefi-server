@@ -46,8 +46,8 @@ BEGIN
        OR EXISTS (SELECT 1 FROM contribution_log WHERE type IN ('donation_contribution_reversal', 'qualification_refund')) THEN
         RAISE EXCEPTION 'Existing reversal records; manual review required';
     END IF;
-    IF EXISTS (SELECT 1 FROM contribution_log WHERE type IN ('contribution_transfer_out', 'contribution_transfer_in')) THEN
-        RAISE EXCEPTION 'Contribution transfers exist; reconcile transfers before resetting test donations';
+    IF EXISTS (SELECT 1 FROM contribution_log WHERE type IN ('contribution_transfer_out', 'contribution_transfer_in', 'contribution_burn_pool_transfer')) THEN
+        RAISE EXCEPTION 'Contribution transfers or burn pool allocations exist; reconcile before resetting test donations';
     END IF;
     IF EXISTS (
         SELECT 1 FROM account_balance_log

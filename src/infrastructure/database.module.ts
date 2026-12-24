@@ -30,6 +30,8 @@ import { DonationTicket } from 'src/donation/entities/donation-ticket.entity';
 import { DonationState } from 'src/donation/entities/donation-state.entity';
 import { DonationBurnLog } from 'src/donation/entities/donation-burn-log.entity';
 import { ContributionLog } from 'src/ecosystem/entities/contribution-log.entity';
+import { ContributionBurnLog } from 'src/ecosystem/entities/contribution-burn-log.entity';
+import { ContributionBurnState } from 'src/ecosystem/entities/contribution-burn-state.entity';
 import { MarketMakerContributionQualification } from 'src/ecosystem/entities/market-maker-contribution-qualification.entity';
 
 const entities = [
@@ -57,6 +59,8 @@ const entities = [
   DonationState,
   DonationBurnLog,
   ContributionLog,
+  ContributionBurnLog,
+  ContributionBurnState,
   MarketMakerContributionQualification,
 ];
 

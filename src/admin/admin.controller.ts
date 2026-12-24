@@ -341,6 +341,16 @@ export class AdminController {
     return this.contributionService.getContributionLogs(id, query.page, query.pageSize);
   }
 
+  @Get('users/:accountId/contribution-burn-logs')
+  getUserContributionBurnLogs(@Param('accountId', ParseIntPipe) id: number, @Query() query: AdminPageQueryDto) {
+    return this.contributionService.getBurnPoolLogs(id, query.page, query.pageSize);
+  }
+
+  @Get('ecosystem/burn-state')
+  getContributionBurnState() {
+    return this.contributionService.getBurnState();
+  }
+
   @Post('users/:accountId/system-reward')
   @AdminAction('增加系统奖励')
   addUserSystemReward(

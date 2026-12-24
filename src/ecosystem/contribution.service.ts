@@ -9,6 +9,11 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { Account } from 'src/account/entities/account.entity';
 import { ContributionLogType } from './contribution.enums';
 import { ContributionLog } from './entities/contribution-log.entity';
+import {
+  ContributionBurnLog,
+  ContributionBurnLogType,
+} from './entities/contribution-burn-log.entity';
+import { ContributionBurnState } from './entities/contribution-burn-state.entity';
 
 const BALANCE_LIMIT = 10n ** 28n;
 
@@ -142,6 +147,86 @@ export class ContributionService {
       ]);
       return { contributionBalance: senderAfter.toString() };
     });
+  }
+
+  async transferToBurnPool(accountId: number, amount: string) {
+    if (!/^[1-9]\d{0,27}$/.test(amount))
+      throw new BadRequestException('INVALID_AMOUNT');
+    const value = BigInt(amount);
+    return this.dataSource.transaction(async (manager) => {
+      const accounts = manager.getRepository(Account);
+      const account = await accounts.findOne({
+        where: { id: accountId },
+        select: {
+          id: true,
+          isFrozen: true,
+          contributionBalance: true,
+          contributionBurnBalance: true,
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+      if (account.isFrozen) throw new ForbiddenException('ACCOUNT_FROZEN');
+      const availableBefore = BigInt(account.contributionBalance);
+      const poolBefore = BigInt(account.contributionBurnBalance);
+      const availableAfter = availableBefore - value;
+      const poolAfter = poolBefore + value;
+      if (availableAfter < 0n)
+        throw new ConflictException('INSUFFICIENT_CONTRIBUTION');
+      if (poolAfter >= BALANCE_LIMIT)
+        throw new ConflictException('CONTRIBUTION_BALANCE_LIMIT');
+      const now = Math.floor(Date.now() / 1000);
+      const poolLog = await manager.getRepository(ContributionBurnLog).save({
+        accountId,
+        type: ContributionBurnLogType.TransferIn,
+        amount,
+        balanceBefore: poolBefore.toString(),
+        balanceAfter: poolAfter.toString(),
+        acceleratedSpace: '0',
+        createdAt: now,
+      });
+      await manager.getRepository(ContributionLog).save({
+        accountId,
+        type: ContributionLogType.BurnPoolTransferOut,
+        amount: (-value).toString(),
+        balanceBefore: availableBefore.toString(),
+        balanceAfter: availableAfter.toString(),
+        referenceType: 'contribution_burn_log',
+        referenceId: poolLog.id,
+        createdAt: now,
+      });
+      await accounts.update(accountId, {
+        contributionBalance: availableAfter.toString(),
+        contributionBurnBalance: poolAfter.toString(),
+      });
+      return {
+        contributionBalance: availableAfter.toString(),
+        contributionBurnBalance: poolAfter.toString(),
+      };
+    });
+  }
+
+  async getBurnPoolLogs(accountId: number, page: number, pageSize: number) {
+    return this.dataSource.transaction('REPEATABLE READ', async manager => {
+      const account = await manager.getRepository(Account).findOne({
+        where: { id: accountId },
+        select: { id: true, contributionBurnBalance: true },
+      });
+      if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+      const [list, total] = await manager.getRepository(ContributionBurnLog).findAndCount({
+        where: { accountId },
+        order: { createdAt: 'DESC', id: 'DESC' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      return { contributionBurnBalance: account.contributionBurnBalance, list, total, page, pageSize };
+    });
+  }
+
+  async getBurnState() {
+    const state = await this.dataSource.getRepository(ContributionBurnState).findOneBy({ id: 1 });
+    if (!state) throw new NotFoundException('CONTRIBUTION_BURN_STATE_NOT_FOUND');
+    return { pendingBurnContribution: state.pendingBurnContribution, updatedAt: state.updatedAt };
   }
 
   async getContributionLogs(accountId: number, page: number, pageSize: number) {

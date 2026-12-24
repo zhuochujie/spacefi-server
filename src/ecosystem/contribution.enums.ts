@@ -8,4 +8,5 @@ export enum ContributionLogType {
   QualificationRefund = 'qualification_refund',
   TransferOut = 'contribution_transfer_out',
   TransferIn = 'contribution_transfer_in',
+  BurnPoolTransferOut = 'contribution_burn_pool_transfer',
 }

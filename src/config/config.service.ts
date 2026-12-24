@@ -28,6 +28,7 @@ export class ConfigService {
   static readonly COMMISSION_HIGH_MINER_PRICE_WEI_KEY =
     'COMMISSION_HIGH_MINER_PRICE_WEI';
   static readonly TEAM_REWARD_BP_KEY = 'TEAM_REWARD_BP';
+  static readonly CONTRIBUTION_ACCELERATION_RATIO_KEY = 'CONTRIBUTION_ACCELERATION_RATIO';
   static readonly VIP_V1_MARKET_THRESHOLD_WEI_KEY =
     'VIP_V1_MARKET_THRESHOLD_WEI';
   static readonly SPACE_USDT_PRICE_WEI_KEY = 'SPACE_USDT_PRICE_WEI';
@@ -148,6 +149,14 @@ export class ConfigService {
       vipFeeBp,
       nodeFeeBp,
     };
+  }
+
+  async getContributionAccelerationRatio() {
+    const key = ConfigService.CONTRIBUTION_ACCELERATION_RATIO_KEY;
+    const values = await this.getConfigMap([key]);
+    const ratio = this.parsePositiveBigInt(key, values.get(key));
+    if (ratio >= 10n ** 28n) throw new CustomException('INVALID_CONFIG_FORMAT', 500);
+    return ratio;
   }
 
   async getMinerCycleConfig() {
@@ -557,7 +566,13 @@ export class ConfigService {
       {
         key: ConfigService.TEAM_REWARD_BP_KEY,
         value: '1000',
-        desc: '团队奖励比例，单位 BP，10000 表示 100%；修改后只影响后续矿机奖励发放产生的团队奖励',
+        desc: '团队加速奖励上限比例，单位 BP，10000 表示 100%；实际释放受贡献值燃烧池限制',
+        isAdminEditable: true,
+      },
+      {
+        key: ConfigService.CONTRIBUTION_ACCELERATION_RATIO_KEY,
+        value: '4000000000000000000',
+        desc: '每消耗1贡献值可加速的SPACE，18位精度，默认4；',
         isAdminEditable: true,
       },
       {

@@ -13,6 +13,9 @@ team_account_count integer;
 team_reward_total numeric;
 lost_team_reward_total numeric;
 team_reward_bp numeric;
+contribution_acceleration_ratio numeric;
+contribution_wei constant numeric := 1000000000000000000;
+burned_contribution_total numeric;
 commission_account_count integer;
 BEGIN
 
@@ -29,6 +32,16 @@ WHERE key = 'TEAM_REWARD_BP';
 
 IF team_reward_bp IS NULL THEN
     RAISE EXCEPTION 'CONFIG_NOT_FOUND: TEAM_REWARD_BP';
+END IF;
+
+SELECT value::numeric INTO contribution_acceleration_ratio
+FROM config WHERE key = 'CONTRIBUTION_ACCELERATION_RATIO';
+
+IF contribution_acceleration_ratio IS NULL
+   OR contribution_acceleration_ratio <= 0
+   OR contribution_acceleration_ratio <> trunc(contribution_acceleration_ratio)
+   OR contribution_acceleration_ratio >= 10000000000000000000000000000::numeric THEN
+    RAISE EXCEPTION 'INVALID_CONFIG: CONTRIBUTION_ACCELERATION_RATIO';
 END IF;
 
 RAISE NOTICE '开始发放奖励，当前秒级时间戳：%', current_timestamp_sec;
@@ -70,11 +83,17 @@ FROM tmp_account_miner_rewards;
 
 RAISE NOTICE '第2步：按账户汇总矿机奖励完成，获得矿机奖励的账户数量：%', miner_account_count;
 
--- 先锁定本轮要更新余额的账户，避免提现/购买等并发余额变更插入到“写日志”和“更新余额”之间。
+-- 一次性按账户 ID 顺序锁定产出账户和可能获得加速的上级。
+-- 燃烧池划转与用户互转也使用账户行锁，不能在未加锁时计算燃烧池额度。
 PERFORM a.id
 FROM account a
-JOIN tmp_account_miner_rewards t ON t.account_id = a.id
-WHERE t.reward > 0
+WHERE a.id IN (
+    SELECT account_id FROM tmp_account_miner_rewards
+    UNION
+    SELECT ar.superior_id
+    FROM tmp_account_miner_rewards t
+    JOIN account_relation ar ON ar.subordinate_id = t.account_id
+)
 ORDER BY a.id
 FOR UPDATE;
 
@@ -177,7 +196,8 @@ WHERE reward > 0;
 
 RAISE NOTICE '第7步：理论团队奖励计算完成，理论团队奖励账户数量：%，理论团队奖励总额：%', raw_team_account_count, raw_team_reward_total;
 
--- 8. 将团队奖励按上级自己的矿机顺序分配到 produced_reward 额度
+-- 8. 原理论团队奖励仍为本轮上限，并受矿机剩余额度与燃烧池限制。
+-- 所有金额为 18 位基础单位；div() 使用整数商，避免 numeric 除法舍入越界。
 CREATE TEMP TABLE tmp_team_reward_allocations ON COMMIT DROP AS
 WITH available_miners AS (
     SELECT
@@ -193,6 +213,25 @@ WITH available_miners AS (
     JOIN tmp_raw_team_rewards tr ON tr.account_id = am.account_id
     WHERE am.produced_reward < am.expected_reward
 ),
+capacity AS (
+    SELECT account_id, SUM(remaining_reward) AS remaining_reward
+    FROM available_miners GROUP BY account_id
+),
+burn_budget AS (
+    SELECT c.account_id, LEAST(
+        a.contribution_burn_balance,
+        div(LEAST(tr.reward, c.remaining_reward) * contribution_wei, contribution_acceleration_ratio)
+    ) AS contribution
+    FROM capacity c
+    JOIN tmp_raw_team_rewards tr ON tr.account_id = c.account_id
+    JOIN account a ON a.id = c.account_id
+    WHERE a.contribution_burn_balance > 0 AND tr.reward > 0
+),
+capped_rewards AS (
+    SELECT account_id,
+        div(contribution * contribution_acceleration_ratio, contribution_wei) AS reward
+    FROM burn_budget
+),
 allocated AS (
     SELECT
     am.account_miner_id,
@@ -205,7 +244,7 @@ allocated AS (
         )
     ) AS reward
     FROM available_miners am
-    JOIN tmp_raw_team_rewards tr ON tr.account_id = am.account_id
+    JOIN capped_rewards tr ON tr.account_id = am.account_id
 )
 SELECT
     account_miner_id,
@@ -228,11 +267,13 @@ RAISE NOTICE '第8步：团队奖励按矿机剩余额度分配完成，分配�
     team_reward_total,
     lost_team_reward_total;
 
--- 9. 汇总实际可发放团队奖励
+-- 9. 按实际分配额计算最小需要消耗的贡献值，未释放不扣除。
 CREATE TEMP TABLE tmp_account_team_rewards ON COMMIT DROP AS
 SELECT
     account_id,
-    SUM(reward) AS reward
+    SUM(reward) AS reward,
+    div(SUM(reward) * contribution_wei + contribution_acceleration_ratio - 1,
+        contribution_acceleration_ratio) AS burned_contribution
 FROM tmp_team_reward_allocations
 GROUP BY account_id;
 
@@ -240,15 +281,24 @@ SELECT COUNT(*)
 INTO team_account_count
 FROM tmp_account_team_rewards;
 
-RAISE NOTICE '第9步：实际团队奖励按账户汇总完成，获得团队奖励的账户数量：%', team_account_count;
+SELECT COALESCE(SUM(burned_contribution), 0)
+INTO burned_contribution_total
+FROM tmp_account_team_rewards;
 
--- 团队奖励写日志前也锁定账户；已在矿机奖励阶段锁过的账户会继续持有锁到事务结束。
-PERFORM a.id
-FROM account a
-JOIN tmp_account_team_rewards t ON t.account_id = a.id
-WHERE t.reward > 0
-ORDER BY a.id
-FOR UPDATE;
+RAISE NOTICE '第9步：实际团队加速按账户汇总完成，账户数量：%，消耗贡献值：%', team_account_count, burned_contribution_total;
+
+-- 防御性检查：若任一实际结果超出原额度或燃烧池余额，整个事务回滚。
+IF EXISTS (
+    SELECT 1 FROM tmp_account_team_rewards t
+    JOIN account a ON a.id = t.account_id
+    JOIN tmp_raw_team_rewards tr ON tr.account_id = t.account_id
+    WHERE t.burned_contribution <= 0
+       OR t.burned_contribution > a.contribution_burn_balance
+       OR t.reward > tr.reward
+       OR t.reward > div(t.burned_contribution * contribution_acceleration_ratio, contribution_wei)
+) THEN
+    RAISE EXCEPTION 'CONTRIBUTION_ACCELERATION_LIMIT_EXCEEDED';
+END IF;
 
 -- 10. 写入团队奖励资金明细：每个账户一条
 INSERT INTO account_balance_log (
@@ -274,14 +324,34 @@ WHERE t.reward > 0;
 
 RAISE NOTICE '第10步：团队奖励资金明细写入完成，写入条数：%', team_account_count;
 
--- 11. 更新账户余额：团队奖励
+-- 11. 写入实际消耗流水，原子扣个人燃烧池并增加全网待销毁贡献值。
+INSERT INTO contribution_burn_log (
+    account_id, type, amount, balance_before, balance_after, accelerated_space, created_at
+)
+SELECT a.id, 'burn', -t.burned_contribution,
+    a.contribution_burn_balance, a.contribution_burn_balance - t.burned_contribution,
+    t.reward, current_timestamp_sec
+FROM account a
+JOIN tmp_account_team_rewards t ON t.account_id = a.id;
+
 UPDATE account a
-SET balance = a.balance + t.reward
+SET balance = a.balance + t.reward,
+    contribution_burn_balance = a.contribution_burn_balance - t.burned_contribution
 FROM tmp_account_team_rewards t
 WHERE a.id = t.account_id
     AND t.reward > 0;
 
-RAISE NOTICE '第11步：账户余额更新完成，团队奖励总额：%', team_reward_total;
+IF burned_contribution_total > 0 THEN
+    UPDATE contribution_burn_state
+    SET pending_burn_contribution = pending_burn_contribution + burned_contribution_total,
+        updated_at = current_timestamp_sec
+    WHERE id = 1;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CONTRIBUTION_BURN_STATE_NOT_FOUND';
+    END IF;
+END IF;
+
+RAISE NOTICE '第11步：账户余额及燃烧池更新完成，团队加速释放总额：%，新增全网待销毁贡献值：%', team_reward_total, burned_contribution_total;
 
 -- 12. 团队奖励也增加上级自己的矿机 produced_reward
 UPDATE account_miner am

@@ -70,6 +70,26 @@ export class EcosystemService {
     return this.getAccountOverview(account);
   }
 
+  async getBurnPool(accountId: number) {
+    const [account, ratio] = await Promise.all([
+      this.dataSource.getRepository(Account).findOne({
+        where: { id: accountId },
+        select: {
+          id: true,
+          contributionBalance: true,
+          contributionBurnBalance: true,
+        },
+      }),
+      this.configService.getContributionAccelerationRatio(),
+    ]);
+    if (!account) throw new NotFoundException('ACCOUNT_NOT_FOUND');
+    return {
+      contributionBalance: account.contributionBalance,
+      contributionBurnBalance: account.contributionBurnBalance,
+      accelerationRatio: ratio.toString(),
+    };
+  }
+
   async purchaseMarketMakerQualification(accountId: number) {
     const config = await this.configService.getEcosystemQualificationConfig();
     // Preserve the existing redemption policy while moving ownership of it

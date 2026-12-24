@@ -8,6 +8,7 @@ import { EcosystemService } from './ecosystem.service';
 import { ContributionService } from './contribution.service';
 import { ContributionPageQueryDto } from './dto/contribution-page-query.dto';
 import { TransferContributionDto } from './dto/transfer-contribution.dto';
+import { BurnPoolTransferDto } from './dto/burn-pool-transfer.dto';
 
 @Controller('ecosystem')
 export class EcosystemController {
@@ -49,5 +50,19 @@ export class EcosystemController {
   @Post('market-maker-qualification')
   qualification(@CurrentAccount() account: JwtAccount) {
     return this.ecosystem.purchaseMarketMakerQualification(account.sub);
+  }
+
+  @Get('burn-pool')
+  burnPool(@CurrentAccount() account: JwtAccount) {
+    return this.ecosystem.getBurnPool(account.sub);
+  }
+
+  @Post('burn-pool/transfer')
+  @MaintenanceBlocked()
+  transferToBurnPool(
+    @CurrentAccount() account: JwtAccount,
+    @Body() dto: BurnPoolTransferDto,
+  ) {
+    return this.contribution.transferToBurnPool(account.sub, dto.amount);
   }
 }

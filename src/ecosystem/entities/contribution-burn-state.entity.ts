@@ -1,0 +1,9 @@
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+
+@Entity()
+export class ContributionBurnState {
+  @PrimaryColumn({ default: 1 }) id!: number;
+  @Column({ type: 'numeric', precision: 38, scale: 0, default: 0 })
+  pendingBurnContribution!: string;
+  @Column({ type: 'integer', default: 0 }) updatedAt!: number;
+}

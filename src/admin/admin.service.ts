@@ -74,6 +74,8 @@ export class AdminService {
         manualVipLevel: number;
         balance: string;
         usdtBalance: string;
+        contributionBalance: string;
+        contributionBurnBalance: string;
         nodeLevel: number;
         isMarketMaker: boolean;
         isFrozen: boolean;
@@ -103,6 +105,8 @@ export class AdminService {
         account.manual_vip_level AS "manualVipLevel",
         account.balance::text AS balance,
         account.usdt_balance::text AS "usdtBalance",
+        account.contribution_balance::text AS "contributionBalance",
+        account.contribution_burn_balance::text AS "contributionBurnBalance",
         account.node_level AS "nodeLevel",
         account.is_market_maker AS "isMarketMaker",
         account.is_frozen AS "isFrozen",
@@ -1987,6 +1991,7 @@ export class AdminService {
     }
 
     const positiveBigIntKeys = new Set([
+      ConfigService.CONTRIBUTION_ACCELERATION_RATIO_KEY,
       ConfigService.BUYBACK_SELL_DEFAULT_PRICE_KEY,
       ConfigService.BUYBACK_SELL_TIER1_STEP_AMOUNT_KEY,
       ConfigService.BUYBACK_SELL_TIER1_STEP_DECREASE_KEY,
@@ -2007,6 +2012,9 @@ export class AdminService {
     ]);
     if (positiveBigIntKeys.has(key) && numericValue <= 0n) {
       throw new BadRequestException('INVALID_CONFIG_FORMAT');
+    }
+    if (key === ConfigService.CONTRIBUTION_ACCELERATION_RATIO_KEY && numericValue >= 10n ** 28n) {
+      throw new BadRequestException('CONFIG_EXCEEDS_LIMIT');
     }
 
     const buybackPricePair =
