@@ -1887,13 +1887,19 @@ export class AdminService {
   private getUserListOrderBy(sortBy: AdminAccountSortBy) {
     const orderByMap: Record<AdminAccountSortBy, string> = {
       [AdminAccountSortBy.Id]: 'account.id',
+      [AdminAccountSortBy.Address]: 'account.address',
+      [AdminAccountSortBy.RefCode]: 'account.ref_code',
       [AdminAccountSortBy.CreatedAt]: 'account.created_at',
       [AdminAccountSortBy.Balance]: 'account.balance',
       [AdminAccountSortBy.UsdtBalance]: 'account.usdt_balance',
+      [AdminAccountSortBy.ContributionBalance]: 'account.contribution_balance',
+      [AdminAccountSortBy.ContributionBurnBalance]: 'account.contribution_burn_balance',
       [AdminAccountSortBy.VipLevel]: 'account.vip_level',
       [AdminAccountSortBy.ManualVipLevel]: 'account.manual_vip_level',
       [AdminAccountSortBy.NodeLevel]: 'account.node_level',
       [AdminAccountSortBy.IsMarketMaker]: 'account.is_market_maker',
+      [AdminAccountSortBy.MarketMakerWhitelisted]: '"marketMakerWhitelisted"',
+      [AdminAccountSortBy.IsFrozen]: 'account.is_frozen',
       [AdminAccountSortBy.TeamCount]: 'COALESCE(team_stats.team_count, 0)',
       [AdminAccountSortBy.TeamPerformance]: `COALESCE(team_stats.team_performance, '0')::numeric`,
     };

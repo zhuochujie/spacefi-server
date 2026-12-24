@@ -3,13 +3,19 @@ import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export enum AdminAccountSortBy {
   Id = 'id',
+  Address = 'address',
+  RefCode = 'refCode',
   CreatedAt = 'createdAt',
   Balance = 'balance',
   UsdtBalance = 'usdtBalance',
+  ContributionBalance = 'contributionBalance',
+  ContributionBurnBalance = 'contributionBurnBalance',
   VipLevel = 'vipLevel',
   ManualVipLevel = 'manualVipLevel',
   NodeLevel = 'nodeLevel',
   IsMarketMaker = 'isMarketMaker',
+  MarketMakerWhitelisted = 'marketMakerWhitelisted',
+  IsFrozen = 'isFrozen',
   TeamCount = 'teamCount',
   TeamPerformance = 'teamPerformance',
 }
