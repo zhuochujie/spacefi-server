@@ -57,6 +57,14 @@ export class EcosystemController {
     return this.ecosystem.getBurnPool(account.sub);
   }
 
+  @Get('burn-pool/logs')
+  burnPoolLogs(
+    @CurrentAccount() account: JwtAccount,
+    @Query() query: ContributionPageQueryDto,
+  ) {
+    return this.contribution.getBurnPoolLogs(account.sub, query.page, query.pageSize);
+  }
+
   @Post('burn-pool/transfer')
   @MaintenanceBlocked()
   transferToBurnPool(
