@@ -39,6 +39,10 @@ export class DonationRound {
     | string
     | null;
   @Column({ type: 'integer', nullable: true }) selectedIndex!: number | null;
+  @Column({ type: 'integer', array: true, nullable: true })
+  drawExcludedAccountIds!: number[] | null;
+  @Column({ type: 'varchar', length: 42, nullable: true })
+  winnerAddress!: string | null;
   @Column({ type: 'integer' }) createdAt!: number;
   @Column({ type: 'integer' }) updatedAt!: number;
 }

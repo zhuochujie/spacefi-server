@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { Account } from 'src/account/entities/account.entity';
 import {
   AccountBalanceLog,
@@ -25,6 +25,7 @@ import { ContributionService } from 'src/ecosystem/contribution.service';
 import { ContributionLogType } from 'src/ecosystem/contribution.enums';
 import type { DonationTicketPageQueryDto } from './dto/donation-page-query.dto';
 import { donationPurchaseError, nextDonationSettlementAt } from './donation-schedule.util';
+import { donationDrawPool, RECENT_WINNER_ROUND_COUNT } from './donation-draw.util';
 
 const calculateRewardPool = (total: bigint, rewardBp: number) =>
   (total * BigInt(rewardBp)) / 10_000n;
@@ -267,10 +268,29 @@ export class DonationService {
         await manager.save(round);
         return { status: 'waiting_minimum', round: this.serializeRound(round) };
       }
+      // Limit rounds before deduplication. A saved wallet address still matches
+      // if its owner re-registers, while old rounds use the surviving account.
+      const recentWinners = await manager.query<{ id: number }[]>(
+        `SELECT DISTINCT owner.id
+         FROM (
+           SELECT selected_account_id, winner_address FROM donation_round
+           WHERE id < $1 AND status = 'settled' AND selected_account_id IS NOT NULL
+           ORDER BY id DESC LIMIT $2
+         ) recent
+         LEFT JOIN account previous ON previous.id = recent.selected_account_id
+         JOIN account owner ON owner.address = coalesce(recent.winner_address, previous.address)`,
+        [round.id, RECENT_WINNER_ROUND_COUNT],
+      );
+      const recentWinnerIds = recentWinners.map(({ id }) => id);
+      const tickets = manager.getRepository(DonationTicket);
+      const allTickets = { roundId: round.id };
+      const eligibleTickets = { ...allTickets, accountId: Not(In(recentWinnerIds)) };
+      const eligibleCount = recentWinnerIds.length ? await tickets.countBy(eligibleTickets) : round.ticketCount;
+      const draw = donationDrawPool(round.ticketCount, eligibleCount, recentWinnerIds);
       const random = Math.random();
-      const selectedIndex = Math.floor(random * round.ticketCount);
-      const [selected] = await manager.getRepository(DonationTicket).find({
-        where: { roundId: round.id },
+      const selectedIndex = Math.floor(random * draw.ticketCount);
+      const [selected] = await tickets.find({
+        where: draw.excludedAccountIds.length ? eligibleTickets : allTickets,
         order: { id: 'ASC' },
         skip: selectedIndex,
         take: 1,
@@ -305,6 +325,8 @@ export class DonationService {
       round.burnAmount = burn.toString();
       round.randomValue = random.toString();
       round.selectedIndex = selectedIndex;
+      round.drawExcludedAccountIds = draw.excludedAccountIds;
+      round.winnerAddress = winner.address;
       round.updatedAt = now;
       await manager.save([winner, state, round]);
       await manager.getRepository(AccountBalanceLog).save({
@@ -343,22 +365,26 @@ export class DonationService {
              r.ticket_count AS "ticketCount", r.participant_count AS "participantCount",
              r.min_ticket_count AS "minTicketCount", r.min_participant_count AS "minParticipantCount",
              r.interval_seconds AS "intervalSeconds", r.reward_bp AS "rewardBp", r.ticket_price::text AS "ticketPrice",
-             a.address, r.selected_ticket_number AS "ticketNumber",
+             coalesce(r.winner_address, a.address) AS address, r.selected_ticket_number AS "ticketNumber",
              r.random_value AS "randomValue", r.selected_index + 1 AS position,
-             s.tickets, s.people, s.held,
+             s.tickets, s.people, s.held, s.candidate_tickets AS "candidateTickets",
              round(100.0 * s.held / nullif(s.tickets, 0), 4)::text AS "sharePct",
              s.tickets = r.ticket_count AND s.people = r.participant_count AS "countsMatch",
              coalesce(p.id = r.selected_ticket_id AND p.account_id = r.selected_account_id
                AND p.ticket_number = r.selected_ticket_number, false) AS "ticketMatches",
-             floor(r.random_value::double precision * r.ticket_count) = r.selected_index AS "indexMatches"
+             floor(r.random_value::double precision *
+               CASE WHEN r.draw_excluded_account_ids IS NULL THEN r.ticket_count ELSE s.candidate_tickets END
+             ) = r.selected_index AS "indexMatches"
       FROM donation_round r LEFT JOIN account a ON a.id = r.selected_account_id
       CROSS JOIN LATERAL (
         SELECT count(*)::int AS tickets, count(distinct t.account_id)::int AS people,
-               (count(*) FILTER (WHERE t.account_id = r.selected_account_id))::int AS held
+               (count(*) FILTER (WHERE t.account_id = r.selected_account_id))::int AS held,
+               (count(*) FILTER (WHERE NOT (t.account_id = ANY(coalesce(r.draw_excluded_account_ids, ARRAY[]::integer[])))))::int AS candidate_tickets
         FROM donation_ticket t WHERE t.round_id = r.id
       ) s
       LEFT JOIN LATERAL (
         SELECT t.id, t.account_id, t.ticket_number FROM donation_ticket t WHERE t.round_id = r.id
+          AND NOT (t.account_id = ANY(coalesce(r.draw_excluded_account_ids, ARRAY[]::integer[])))
         ORDER BY t.id OFFSET r.selected_index LIMIT 1
       ) p ON r.status = 'settled' WHERE r.id = $1
     `, [id]);
@@ -468,6 +494,8 @@ export class DonationService {
       burnAmount: '0',
       randomValue: null,
       selectedIndex: null,
+      drawExcludedAccountIds: null,
+      winnerAddress: null,
       createdAt: now,
       updatedAt: now,
     });
